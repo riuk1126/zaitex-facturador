@@ -82,12 +82,15 @@ class Manejador(BaseHTTPRequestHandler):
                 cfg = servicio.leer_config()
                 cfg["cert_clave"] = "••••" if cfg["cert_clave"] else ""
                 cfg["clave_sol"] = "••••" if cfg["clave_sol"] else ""
-                cfg["tiene_logo"] = bool(cfg["logo"] and os.path.exists(cfg["logo"]))
+                cfg["tiene_logo"] = True   # si no subió uno, se usa el de Zaitex
                 cfg["tiene_cert"] = bool(cfg["cert_ruta"] and os.path.exists(cfg["cert_ruta"]))
                 cfg["carpeta"] = str(servicio.CARPETA)
                 return self._json(cfg)
             if p == "/api/logo":
-                return self._archivo(servicio.leer_config()["logo"])
+                logo = servicio.leer_config()["logo"]
+                if not (logo and os.path.exists(logo)):
+                    logo = pdf.LOGO_DEFECTO
+                return self._archivo(logo)
             if p == "/api/actualizacion":
                 return self._json(actualizador.estado)
             if p == "/api/resumen":
@@ -154,9 +157,6 @@ class Manejador(BaseHTTPRequestHandler):
                     destino = servicio.CARPETA / ("logo" + ext)
                     destino.write_bytes(data)
                     cfg["logo"] = str(destino)
-                    colores = marca.colores_del_logo(destino)
-                    if colores:
-                        cfg.update(colores)
                 elif clase == "cert":
                     if ext not in (".pfx", ".p12"):
                         return self._json({"error": "El certificado debe ser un archivo .pfx o .p12."}, 400)
@@ -181,6 +181,11 @@ class Manejador(BaseHTTPRequestHandler):
                         os._exit(0)
                 threading.Thread(target=cerrar, daemon=True).start()
                 return
+            if p == "/api/colores_zaitex":
+                cfg = servicio.leer_config()
+                cfg.update(servicio.ZAITEX)
+                servicio.guardar_config(cfg)
+                return self._json(servicio.ZAITEX)
             if p == "/api/colores_del_logo":
                 cfg = servicio.leer_config()
                 colores = marca.colores_del_logo(cfg["logo"]) if cfg.get("logo") else None

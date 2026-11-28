@@ -17,8 +17,8 @@ DB = CARPETA / "historial.db"
 CONFIG_DEFECTO = {
     "ruc": "", "razon_social": "", "nombre_comercial": "ZAITEX", "direccion": "",
     "ubigeo": "", "telefono": "", "email": "", "web": "",
-    "logo": "", "color_primario": "#6C2BD9", "color_secundario": "#F3EEFC",
-    "color_acento": "#F59E0B", "color_oscuro": "#2A1460", "plantilla": "moderna",
+    "logo": "", "color_primario": "#1962EC", "color_secundario": "#F1F3F8",
+    "color_acento": "#DC9A00", "color_oscuro": "#181935", "plantilla": "moderna", "diseno": 3,
     "pie": "Gracias por aprender con Zaitex",
     "serie_factura": "F001", "serie_boleta": "B001",
     "cert_ruta": "", "cert_clave": "", "usuario_sol": "", "clave_sol": "",
@@ -50,10 +50,18 @@ def _db():
     return sqlite3.connect(DB)
 
 
+ZAITEX = {"color_primario": "#1962EC", "color_oscuro": "#181935",
+          "color_acento": "#DC9A00", "color_secundario": "#F1F3F8"}
+
+
 def leer_config():
     cfg = dict(CONFIG_DEFECTO)
     if CONFIG.exists():
-        cfg.update(json.loads(CONFIG.read_text(encoding="utf-8")))
+        guardado = json.loads(CONFIG.read_text(encoding="utf-8"))
+        cfg.update(guardado)
+        if guardado.get("diseno", 0) < 3:   # al actualizar: aplicar el diseño y colores de Zaitex
+            cfg.update(ZAITEX, diseno=3)
+            CONFIG.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
     return cfg
 
 

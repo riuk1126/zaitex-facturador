@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Creator: CorelDRAW 2026 -->
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="25.2172mm" height="25.2172mm" version="1.1" style="shape-rendering:geometricPrecision; text-rendering:geometricPrecision; image-rendering:optimizeQuality; fill-rule:evenodd; clip-rule:evenodd"
+viewBox="0 0 358.25 358.25"
+ xmlns:xlink="http://www.w3.org/1999/xlink"
+ xmlns:xodm="http://www.corel.com/coreldraw/odm/2003">
+ <defs>
+  <style type="text/css">
+   <![CDATA[
+    .fil0 {fill:#1962EC}
+    .fil1 {fill:#FEFEFE;fill-rule:nonzero}
+   ]]>
+  </style>
+ </defs>
+ <g id="Capa_x0020_1">
+  <metadata id="CorelCorpID_0Corel-Layer"/>
+  <path class="fil0" d="M44.61 358.25l269.03 0c24.53,0 44.61,-20.07 44.61,-44.61l0 -269.03c0,-24.53 -20.07,-44.61 -44.61,-44.61l-269.03 0c-24.53,0 -44.61,20.07 -44.61,44.61l0 269.03c0,24.53 20.07,44.61 44.61,44.61z"/>
+  <g>
+   <polygon class="fil1" points="80.59,162.46 113.92,162.46 113.92,129.13 80.59,129.13 "/>
+   <polygon class="fil1" points="247.25,229.12 280.58,229.12 280.58,195.79 247.25,195.79 "/>
+   <polygon class="fil1" points="284.1,135.23 267.44,106.36 247.25,118.02 247.25,95.79 113.92,95.79 113.92,129.12 228.02,129.12 74.14,217.96 90.81,246.83 113.92,233.49 113.92,262.45 247.25,262.45 247.25,229.12 121.48,229.12 "/>
+  </g>
+ </g>
+</svg>

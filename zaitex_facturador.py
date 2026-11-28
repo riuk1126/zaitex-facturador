@@ -51,6 +51,8 @@ def autoprueba():
         ruta = os.path.join(tempfile.gettempdir(), f"zaitex_autoprueba_{plantilla}.pdf")
         pdf.generar_pdf(ruta, emisor, comp, calc, "SON: CIEN CON 00/100 SOLES", "hash", True)
         assert os.path.getsize(ruta) > 1000
+    assert pdf.F["b"].startswith("Poppins"), "Faltan las fuentes Poppins"
+    assert os.path.exists(pdf.LOGO_DEFECTO), "Falta el logo de Zaitex"
     with open(os.path.join(tempfile.gettempdir(), "zaitex_autoprueba.ok"), "w") as f:
         f.write("ok")
 

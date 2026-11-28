@@ -29,6 +29,8 @@ jobs:
           --name "Zaitex Facturador"
           --icon instalador/icono.ico
           --add-data "facturador/web;facturador/web"
+          --add-data "facturador/fuentes;facturador/fuentes"
+          --add-data "facturador/marca_zaitex;facturador/marca_zaitex"
           --collect-all reportlab
           --hidden-import facturador.servidor --hidden-import facturador.version
           zaitex_facturador.py
@@ -72,6 +74,8 @@ jobs:
           --icon instalador/icono.png
           --osx-bundle-identifier com.zaitex.facturador
           --add-data "facturador/web:facturador/web"
+          --add-data "facturador/fuentes:facturador/fuentes"
+          --add-data "facturador/marca_zaitex:facturador/marca_zaitex"
           --collect-all reportlab
           --hidden-import facturador.servidor --hidden-import facturador.version
           zaitex_facturador.py

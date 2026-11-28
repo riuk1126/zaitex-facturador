@@ -20,6 +20,8 @@ UninstallDisplayIcon={app}\Zaitex Facturador.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+WizardImageFile=asistente_lateral.bmp
+WizardSmallImageFile=asistente_pequena.bmp
 PrivilegesRequiredOverridesAllowed=dialog
 
 [Languages]
