@@ -179,6 +179,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid v
           <div class="ac"><label>Número</label><input id="cNum" inputmode="numeric" autocomplete="off"><div class="sug oculto" id="sugNum"></div></div>
           <div class="ac" style="grid-column:span 2"><label id="lblNombre">Nombre completo</label><input id="cNombre" autocomplete="off" placeholder="Escribe para buscar un cliente guardado"><div class="sug oculto" id="sugNombre"></div></div>
           <div style="grid-column:1/-1"><label>Dirección (opcional)</label><input id="cDir"></div>
+          <div style="grid-column:1/-1"><label>Observación (opcional)</label><input id="cObs" maxlength="200" placeholder="Ej. Pago por transferencia"></div>
         </div>
       </div>
       <div class="card"><h2>Detalle</h2>
@@ -333,6 +334,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid v
   <div style="display:flex;gap:10px;justify-content:center;margin-top:20px"><button class="btn p" id="mPdf">Abrir PDF</button><button class="btn" id="mCerrar">Nuevo comprobante</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
+<div class="modal" id="overlayAct"><div class="card"><div class="icono" style="background:var(--s);color:var(--p)">↻</div><h3>Actualizando Zaitex Facturador</h3><p class="muted">Instalando la versión <b id="overlayVer"></b>. El programa se cerrará y se volverá a abrir solo en unos segundos.</p></div></div>
 
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -382,7 +384,7 @@ $("#guardarSunat").onclick=async()=>{try{const d=val(["usuario_sol","clave_sol",
 $("#probarCert").onclick=async()=>{try{await post("/api/config",val(["cert_clave"]));const r=await post("/api/probar_certificado");toast(`Certificado válido hasta el ${r.vence}`)}catch(x){toast(x.message,1)}};
 async function vistaPrevia(enMarca){try{
   const d=enMarca?{tipo:"03",plantilla:CFG.plantilla,cliente:{tipo_doc:"1",num_doc:"45678912",nombre:"María Pérez Quispe"},items:[{descripcion:"Curso de CorelDRAW básico",cantidad:1,precio:250},{descripcion:"Taller de sublimación",cantidad:1,precio:80}]}
-    :{tipo,plantilla:$("#ePlantilla").value,cliente:cliente(),items:items()};
+    :{tipo,plantilla:$("#ePlantilla").value,cliente:cliente(),items:items(),observacion:$("#cObs").value};
   if(enMarca){await post("/api/config",Object.assign(val(["color_primario","color_secundario","color_acento","color_oscuro","pie","nombre_comercial","razon_social","ruc","direccion","telefono","email","web"]),{plantilla:CFG.plantilla}))}
   const b=await post("/api/vista_previa",d);const u=URL.createObjectURL(b);if(enMarca)$("#prevFrame").src=u+"#toolbar=0&view=FitH";else window.open(u)}catch(x){toast(x.message,1)}}
 let _pv;$$("#v-marca input").forEach(i=>i.addEventListener("change",()=>{clearTimeout(_pv);_pv=setTimeout(()=>vistaPrevia(true),300)}));
@@ -424,7 +426,7 @@ $("#btnPrev").onclick=()=>vistaPrevia(false);
 $("#ePlantilla").onchange=()=>post("/api/config",{plantilla:$("#ePlantilla").value}).then(()=>CFG.plantilla=$("#ePlantilla").value);
 $("#btnEmitir").onclick=async()=>{const its=items();if(!its.length)return toast("Agrega al menos una línea con descripción y precio.",1);
   const b=$("#btnEmitir");b.disabled=true;b.textContent="Enviando a la SUNAT…";
-  try{const r=await post("/api/emitir",{tipo,cliente:cliente(),items:its,enviar:true});ultimoId=r.id;mostrarResultado(r)}catch(x){toast(x.message,1)}
+  try{const r=await post("/api/emitir",{tipo,cliente:cliente(),items:its,enviar:true,observacion:$("#cObs").value});ultimoId=r.id;mostrarResultado(r)}catch(x){toast(x.message,1)}
   finally{b.disabled=false;b.textContent="Emitir y enviar a SUNAT"}};
 function mostrarResultado(r){const ok=r.estado==="ACEPTADO"||r.estado==="OBSERVADO";const pend=r.estado==="PENDIENTE";const ic=$("#mIcono");
   ic.textContent=ok?"✓":pend?"!":"✕";ic.style.background=ok?"#dcfce7":pend?"#ffedd5":"#fee2e2";ic.style.color=ok?"#15803d":pend?"#b45309":"#b91c1c";
@@ -432,12 +434,13 @@ function mostrarResultado(r){const ok=r.estado==="ACEPTADO"||r.estado==="OBSERVA
   $("#mTexto").textContent=(r.codigo&&r.codigo!=="0"?`[${r.codigo}] `:"")+r.mensaje+(pend?" Puedes reenviarlo desde el Historial (tienes hasta 3 días).":"");
   $("#modal").classList.add("show")}
 $("#mPdf").onclick=()=>window.open(`/api/archivo/${ultimoId}/pdf`);
-$("#mCerrar").onclick=()=>{$("#modal").classList.remove("show");$("#items").innerHTML="";fila();["cNum","cNombre","cDir"].forEach(i=>$("#"+i).value="");cargarChips()};
+$("#mCerrar").onclick=()=>{$("#modal").classList.remove("show");$("#items").innerHTML="";fila();["cNum","cNombre","cDir","cObs"].forEach(i=>$("#"+i).value="");cargarChips()};
 
 // ---------- historial ----------
 async function cargarHist(){const filas=await api("/api/historial?q="+encodeURIComponent($("#buscar").value));$("#histVacio").classList.toggle("oculto",!!filas.length);
   $("#hist").innerHTML=filas.map(f=>`<tr><td>${f.fecha.split("-").reverse().join("/")}</td><td><b>${f.tipo==="01"?"Factura":"Boleta"}</b> ${f.serie}-${f.numero}${f.entorno!=="produccion"?' <span class="muted">(prueba)</span>':""}</td><td>${esc(f.cliente||"Clientes varios")}<br><span class="muted">${esc(f.doc)}</span></td><td class="num">${fmt(f.total)}</td><td><span class="badge ${f.estado}" title="${esc(f.mensaje)}">${f.estado}</span></td>
-  <td style="white-space:nowrap"><button class="btn sm" onclick="window.open('/api/archivo/${f.id}/pdf')">PDF</button> <a class="btn sm" href="/api/archivo/${f.id}/xml">XML</a> ${f.estado==="ACEPTADO"||f.estado==="OBSERVADO"?`<a class="btn sm" href="/api/archivo/${f.id}/cdr">CDR</a>`:""} ${f.estado==="PENDIENTE"?`<button class="btn sm p" onclick="reenviar(${f.id})">Reenviar</button>`:""} <button class="btn sm" title="Rehacer el PDF con tu diseño actual" onclick="rehacer(${f.id})">↻</button></td></tr>`).join("")}
+  <td style="white-space:nowrap"><button class="btn sm" onclick="window.open('/api/archivo/${f.id}/pdf')">PDF</button> <a class="btn sm" href="/api/archivo/${f.id}/xml">XML</a> ${f.estado==="ACEPTADO"||f.estado==="OBSERVADO"?`<a class="btn sm" href="/api/archivo/${f.id}/cdr">CDR</a>`:""} ${f.estado==="PENDIENTE"?`<button class="btn sm p" onclick="reenviar(${f.id})">Reenviar</button>`:""} <button class="btn sm" title="Rehacer el PDF con tu diseño actual" onclick="rehacer(${f.id})">↻</button>${f.entorno!=="produccion"||f.estado==="RECHAZADO"?` <button class="x" title="Eliminar" onclick="eliminar(${f.id})">✕</button>`:""}</td></tr>`).join("")}
+async function eliminar(id){if(!confirm("¿Eliminar este comprobante? Solo se pueden eliminar los de prueba o los rechazados."))return;try{await post("/api/eliminar_comprobante/"+id);toast("Comprobante eliminado");cargarHist()}catch(x){toast(x.message,1)}}
 $("#buscar").oninput=()=>{clearTimeout(window._b);window._b=setTimeout(cargarHist,250)};
 $("#btnCarpeta").onclick=()=>post("/api/abrir_carpeta_principal");
 async function reenviar(id){try{const r=await post("/api/reenviar/"+id);toast(`${r.estado}: ${r.mensaje}`,r.estado!=="ACEPTADO"&&r.estado!=="OBSERVADO");cargarHist()}catch(x){toast(x.message,1)}}
@@ -465,11 +468,17 @@ $("#guardarProd").onclick=async()=>{const d={id:$("#fpId").value||null,descripci
 
 document.body.insertAdjacentHTML("beforeend",'<datalist id="dlProd"></datalist>');
 // ---------- actualizaciones ----------
-async function revisarAct(){try{const a=await api("/api/actualizacion");const box=$("#actBox");
-  if(a.estado==="descargando"){box.classList.remove("oculto");$("#actTit").textContent=`Versión ${a.nueva}`;$("#actTxt").textContent="Descargando actualización…";$("#actBtn").classList.add("oculto")}
-  else if(a.estado==="lista"){box.classList.remove("oculto");$("#actTit").textContent=`Versión ${a.nueva} lista`;$("#actTxt").textContent="Se instalará sola al cerrar el programa.";$("#actBtn").classList.remove("oculto");return}
-  if(["sin_revisar","revisando","descargando"].includes(a.estado))setTimeout(revisarAct,4000)}catch(e){}}
-$("#actBtn").onclick=async()=>{try{await post("/api/actualizar_ahora");$("#actTxt").textContent="Instalando… el programa se volverá a abrir.";$("#actBtn").classList.add("oculto")}catch(x){toast(x.message,1)}};
+function trabajando(){return $("#modal").classList.contains("show")||items().length>0||$("#cNombre").value.trim()!==""}
+async function revisarAct(){let espera=20000;try{const a=await api("/api/actualizacion");const box=$("#actBox");
+  if(a.estado==="descargando"){box.classList.remove("oculto");$("#actTit").textContent=`Versión ${a.nueva}`;$("#actTxt").textContent="Descargando actualización…";$("#actBtn").classList.add("oculto");espera=3000}
+  else if(a.estado==="lista"){
+    if(!trabajando()){return actualizarYa(a.nueva)}
+    box.classList.remove("oculto");$("#actTit").textContent=`Versión ${a.nueva} lista`;$("#actTxt").textContent="Se instalará en cuanto termines lo que estás haciendo.";$("#actBtn").classList.remove("oculto");espera=15000}
+  else if(a.estado==="instalando")return;
+  else if(["sin_revisar","revisando"].includes(a.estado))espera=3000}catch(e){}
+  setTimeout(revisarAct,espera)}
+async function actualizarYa(v){$("#overlayAct").classList.add("show");$("#overlayVer").textContent=v||"";try{await post("/api/actualizar_ahora")}catch(x){$("#overlayAct").classList.remove("show");toast(x.message,1)}}
+$("#actBtn").onclick=()=>actualizarYa($("#actTit").textContent.replace(/[^0-9.]/g,""));
 revisarAct();
 
 cargarConfig().then(()=>{fila();ajustarCliente();ir("inicio");cargarProductos()});

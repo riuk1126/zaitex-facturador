@@ -117,7 +117,7 @@ def _credenciales(cfg):
     return cfg["usuario_sol"], cfg["clave_sol"]
 
 
-def emitir(cfg, tipo, cliente, items, fecha=None, enviar=True):
+def emitir(cfg, tipo, cliente, items, fecha=None, enviar=True, observacion=""):
     """Genera, firma, envía y guarda un comprobante. Devuelve un dict con el resultado."""
     faltan = validar_config(cfg)
     if faltan:
@@ -139,7 +139,7 @@ def emitir(cfg, tipo, cliente, items, fecha=None, enviar=True):
     numero = siguiente_numero(tipo, serie, cfg["entorno"])
     comp = {"tipo": tipo, "serie": serie, "numero": numero,
             "fecha": fecha or ahora.strftime("%Y-%m-%d"), "hora": ahora.strftime("%H:%M:%S"),
-            "moneda": "PEN", "cliente": cliente}
+            "moneda": "PEN", "cliente": cliente, "observacion": (observacion or "").strip()[:200]}
     leyenda = montos.monto_en_letras(calc["total"])
 
     key, cert = firma.cargar_certificado(cfg["cert_ruta"], cfg["cert_clave"])
@@ -302,3 +302,22 @@ def resumen(entorno):
         serie.append({"fecha": d, "total": round(por_dia.get(d, 0), 2)})
     return {"mes": round(tot_mes, 2), "n_mes": n_mes, "hoy": round(tot_hoy, 2),
             "pendientes": pendientes, "clientes": n_clientes, "dias": serie}
+
+
+def eliminar_comprobante(id_):
+    """Solo se pueden eliminar comprobantes de prueba o rechazados por la SUNAT.
+    Los aceptados en producción no se borran: se anulan con una comunicación de baja o nota de crédito."""
+    with _db() as con:
+        fila = con.execute("SELECT entorno, estado, carpeta, nombre FROM comprobantes WHERE id=?", (id_,)).fetchone()
+        if not fila:
+            raise ValueError("No existe ese comprobante.")
+        entorno, estado, carpeta, nombre = fila
+        if entorno == "produccion" and estado != "RECHAZADO":
+            raise ValueError("Este comprobante es real ante la SUNAT y no se puede eliminar. "
+                             "Para anularlo se usa una comunicación de baja o una nota de crédito.")
+        con.execute("DELETE FROM comprobantes WHERE id=?", (id_,))
+    for f in (nombre + ".xml", nombre + ".pdf", "R-" + nombre + ".zip"):
+        try:
+            (Path(carpeta) / f).unlink()
+        except OSError:
+            pass

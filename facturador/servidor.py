@@ -202,6 +202,9 @@ class Manejador(BaseHTTPRequestHandler):
             if p == "/api/productos":
                 servicio.guardar_producto(json.loads(self._cuerpo()))
                 return self._json({"ok": True})
+            if p.startswith("/api/eliminar_comprobante/"):
+                servicio.eliminar_comprobante(int(p.rsplit("/", 1)[1]))
+                return self._json({"ok": True})
             if p.startswith("/api/borrar/"):
                 _, _, _, tabla, id_ = p.split("/")
                 servicio.borrar(tabla, int(id_))
@@ -222,6 +225,7 @@ class Manejador(BaseHTTPRequestHandler):
                 calc = montos.calcular(items)
                 tipo = d.get("tipo", "01")
                 comp = {"tipo": tipo, "fecha": __import__("datetime").date.today().isoformat(),
+                        "observacion": d.get("observacion", ""),
                         "serie": cfg["serie_factura"] if tipo == "01" else cfg["serie_boleta"],
                         "numero": 0, "moneda": "PEN",
                         "cliente": d.get("cliente") or {"tipo_doc": "6", "num_doc": "20000000001",
@@ -240,7 +244,7 @@ class Manejador(BaseHTTPRequestHandler):
                 d = json.loads(self._cuerpo())
                 cfg = servicio.leer_config()
                 r = servicio.emitir(cfg, d["tipo"], d["cliente"], d["items"],
-                                    enviar=d.get("enviar", True))
+                                    enviar=d.get("enviar", True), observacion=d.get("observacion", ""))
                 return self._json(r)
 
             if p.startswith("/api/reenviar/"):

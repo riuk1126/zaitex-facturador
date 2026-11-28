@@ -38,7 +38,7 @@ def calcular(items):
             "n": i,
             "codigo": it.get("codigo", "") or f"P{i:03d}",
             "descripcion": it["descripcion"],
-            "unidad": it.get("unidad", "ZZ"),
+            "unidad": it.get("unidad", "NIU"),
             "cantidad": cant,
             "precio": r2(precio),
             "valor_unit": valor_unit.quantize(Decimal("0.0000000001")),

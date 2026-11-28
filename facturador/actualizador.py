@@ -80,7 +80,13 @@ def revisar_y_descargar():
 
 
 def iniciar_en_segundo_plano():
-    threading.Thread(target=revisar_y_descargar, daemon=True).start()
+    def bucle():
+        import time
+        while True:
+            if estado["estado"] not in ("lista", "instalando", "descargando"):
+                revisar_y_descargar()
+            time.sleep(30 * 60)   # vuelve a revisar cada 30 minutos
+    threading.Thread(target=bucle, daemon=True).start()
 
 
 def aplicar():

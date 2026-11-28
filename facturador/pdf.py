@@ -253,6 +253,50 @@ def _titulo_espaciado(c, texto, x, y, fuente, tam, esp, color, derecha=None):
     return ancho
 
 
+def _logo_sobre_color(path, color):
+    """Logo para dibujar sobre un fondo de color: quita los píxeles casi iguales al fondo
+    (así un logo azul sobre la franja azul no deja bordes visibles)."""
+    for ruta in (path, LOGO_DEFECTO):
+        if not (ruta and os.path.exists(ruta)):
+            continue
+        try:
+            from PIL import Image
+            im = Image.open(ruta).convert("RGBA")
+            caja = im.getchannel("A").getbbox()
+            if caja:
+                im = im.crop(caja)
+            fr, fg, fb = int(color.red * 255), int(color.green * 255), int(color.blue * 255)
+            datos = []
+            for r, g, b, a in im.getdata():
+                d = abs(r - fr) + abs(g - fg) + abs(b - fb)
+                if d < 60:
+                    a = 0
+                elif d < 140 and a > 0:   # borde suavizado: mezcla hacia transparente
+                    a = int(a * (d - 60) / 80)
+                datos.append((r, g, b, a))
+            im.putdata(datos)
+            caja = im.getchannel("A").getbbox()
+            if caja:
+                im = im.crop(caja)
+            return ImageReader(im)
+        except Exception:
+            continue
+    return None
+
+
+def _logo_transparente(path):
+    """True si el logo tiene fondo transparente (se dibuja directo sobre el color)."""
+    for ruta in (path, LOGO_DEFECTO):
+        if ruta and os.path.exists(ruta):
+            try:
+                from PIL import Image
+                im = Image.open(ruta).convert("RGBA")
+                return im.getchannel("A").getextrema()[0] < 200
+            except Exception:
+                return False
+    return False
+
+
 def _a4(ruta, emisor, comp, calc, leyenda, hash_, borrador):
     W, H = A4
     P = _paleta(emisor)
@@ -263,241 +307,255 @@ def _a4(ruta, emisor, comp, calc, leyenda, hash_, borrador):
     c.setAuthor(emisor.get("nombre_comercial") or emisor["razon_social"])
     img = _logo(emisor.get("logo"))
 
-    SB = 168            # ancho de la franja lateral
-    X0 = SB + 30        # inicio del contenido
-    XR = W - 30         # margen derecho
-    TX = 112            # donde empieza la tabla (dentro de la franja)
+    ML = 44              # margen izquierdo
+    XR = 470             # fin del contenido
+    BX, BW = 500, 30     # banda vertical derecha
     T = lambda t: H - t  # noqa: E731
 
-    def franja(primera):
+    def decorado(primera):
+        c.setFillColor(white)
+        c.rect(0, 0, W, H, stroke=0, fill=1)
+        # banda vertical + cuadrado
         c.setFillColor(P["azul"])
-        c.rect(0, 0, SB, H, stroke=0, fill=1)
-        if not primera:
-            return
-        # logo y nombre
-        if img:
-            _logo_en_tarjeta(c, img, (SB - 74) / 2, T(112), 74, 14)
-        c.setFillColor(white)
-        nombre = emisor.get("nombre_comercial") or emisor["razon_social"]
-        tam = 20
-        while c.stringWidth(nombre, F["b"], tam) > SB - 30 and tam > 11:
+        c.rect(BX, T(300), BW, 300, stroke=0, fill=1)
+        c.setFillColor(P["oro"])
+        c.rect(BX, T(352), BW, 34, stroke=0, fill=1)
+        # título vertical
+        titulo = TITULO[comp["tipo"]]
+        c.saveState()
+        c.translate(BX + BW / 2 + 14, 70)
+        c.rotate(90)
+        tam, esp = 44, 10
+        ancho = c.stringWidth(titulo, F["b"], tam) + esp * (len(titulo) - 1)
+        while ancho > T(380) - 70 and tam > 26:
             tam -= 1
-        c.setFont(F["b"], tam)
-        c.drawCentredString(SB / 2, T(140), nombre)
-        if emisor.get("nombre_comercial"):
-            _txt(c, emisor["razon_social"], SB / 2, T(156), SB - 30, F["r"], 7, 9.5,
-                 _alpha(white, 0.85), True)
-        # contactos abajo
-        cy = 128
-        for tipo, _, valor in _contactos(emisor)[:4]:
-            c.setFillColor(P["noche"])
-            c.circle(30, cy, 10.5, stroke=0, fill=1)
-            _icono(c, tipo, 30 - 8.5, cy - 8.5, 17, P["noche"])
-            lineas = _lineas(valor, F["r"], 7.8, SB - 58)[:3]
-            yy = cy + 1 + (len(lineas) - 1) * 5
-            for t in lineas:
-                c.setFillColor(white)
-                c.setFont(F["r"], 7.8)
-                c.drawString(48, yy, t)
-                yy -= 10
-            cy -= 30 + max(0, len(lineas) - 2) * 6
-
-    def pie_oscuro():
+            ancho = c.stringWidth(titulo, F["b"], tam) + esp * (len(titulo) - 1)
+        t = c.beginText()
+        t.setFont(F["b"], tam)
+        t.setCharSpace(esp)
+        t.setTextOrigin(0, 0)
+        t.textOut(titulo)
+        t.setCharSpace(0)
         c.setFillColor(P["noche"])
-        c.rect(SB, 0, W - SB, 34, stroke=0, fill=1)
-        texto = (emisor.get("pie") or "Gracias por su preferencia").upper()
-        tam = 9
-        while c.stringWidth(texto, F["m"], tam) > W - SB - 80 and tam > 6:
-            tam -= 0.5
-        ancho = c.stringWidth(texto, F["m"], tam)
-        x = SB + (W - SB - ancho) / 2 + 9
-        _corazon(c, x - 16, 15, 11, P["oro"])
-        c.setFillColor(white)
-        c.setFont(F["m"], tam)
-        c.drawString(x, 13.5, texto)
+        c.drawText(t)
+        c.restoreState()
 
-    franja(True)
-    pie_oscuro()
+    def encabezado():
+        # logo + nombre
+        x = ML
+        nombre = emisor.get("nombre_comercial") or ""
+        if img:
+            c.setFillAlpha(1)
+            iw, ih = img.getSize()
+            alto = 40
+            ancho = min(alto * iw / ih, 170)
+            alto = ancho * ih / iw
+            c.drawImage(img, ML, T(52) - alto / 2, ancho, alto, mask="auto")
+            x = ML + ancho + 12
+            if iw / ih > 1.8:   # logo con texto: no repetir el nombre
+                nombre = ""
+        if nombre or not img:
+            c.setFillColor(P["noche"])
+            c.setFont(F["b"], 20)
+            c.drawString(x, T(59), nombre or emisor["razon_social"][:24])
+        # datos del emisor a la derecha (como en la boleta de la SUNAT)
+        y = T(40)
+        y = _txt(c, emisor["razon_social"], XR, y, 220, F["b"], 8, 10.5, P["noche"], derecha=True)
+        y = _txt(c, f"RUC {emisor['ruc']}", XR, y, 220, F["m"], 8, 10.5, P["azul"], derecha=True)
+        if emisor.get("direccion"):
+            _txt(c, emisor["direccion"], XR, y, 220, F["r"], 7.3, 9.5, P["gris"], derecha=True)
 
-    # ---------- Título ----------
-    _titulo_espaciado(c, TITULO[comp["tipo"]], 0, T(78), F["b"], 34, 7, P["noche"], derecha=XR)
+    decorado(True)
+    encabezado()
+
+    # ---------- Cliente y datos del comprobante ----------
+    y0 = T(112)
     c.setFillColor(P["gris"])
     c.setFont(F["r"], 9)
-    c.drawRightString(XR, T(96), SUBTITULO[comp["tipo"]])
-
-    # ---------- Datos del cliente y del comprobante ----------
-    col2 = X0 + 205
-    y0 = T(132)
-    c.setFillColor(P["azul"])
-    c.setFont(F["m"], 9.5)
-    c.drawString(X0, y0, "CLIENTE")
-    c.drawString(col2, y0, "COMPROBANTE")
-    c.setStrokeColor(P["oro"])
-    c.setLineWidth(1.4)
-    c.line(X0, y0 - 6, X0 + 18, y0 - 6)
-    c.line(col2, y0 - 6, col2 + 18, y0 - 6)
-
-    def campos(x, y, pares, ancho):
-        for k, v in pares:
-            c.setFillColor(P["noche"])
-            c.setFont(F["m"], 8.5)
-            c.drawString(x, y, k)
-            kx = x + 58
-            y = _txt(c, v, kx, y, ancho - 58, F["r"], 8.5, 12, P["txt"]) - 6
-        return y
-
+    c.drawString(ML, y0, "Cliente")
+    y = _txt(c, cli.get("nombre") or "CLIENTES VARIOS", ML, y0 - 16, 220, F["b"], 12, 15, P["noche"])
     doc = TIPOS_DOC.get(cli.get("tipo_doc", "-"), "Doc.")
-    y_cli = campos(X0, y0 - 26, [
-        ("Nombre:", cli.get("nombre") or "CLIENTES VARIOS"),
-        (f"{doc}:", cli.get("num_doc") or "-"),
-        ("Dirección:", cli.get("direccion") or "-"),
-        ("Moneda:", "Soles (PEN)" if sim == "S/" else "Dólares (USD)"),
-    ], col2 - X0 - 14)
+    for k, v in ((doc, cli.get("num_doc") or "-"), ("Dirección", cli.get("direccion") or "-"),
+                 ("Observación", comp.get("observacion") or "-")):
+        c.setFillColor(P["azul"])
+        c.rect(ML, y + 1, 4, 4, stroke=0, fill=1)
+        c.setFillColor(P["noche"])
+        c.setFont(F["m"], 7.8)
+        c.drawString(ML + 10, y, k + ":")
+        y = _txt(c, v, ML + 66, y, 160, F["r"], 7.8, 10.5, P["txt"]) - 2
+
+    # derecha: número y fechas
+    xd = 290
+    c.setFillColor(P["gris"])
+    c.setFont(F["r"], 9)
+    c.drawString(xd, y0, SUBTITULO[comp["tipo"]])
+    c.setFillColor(P["noche"])
+    c.setFont(F["b"], 14)
+    c.drawString(xd, y0 - 18, _numero(comp))
     fecha = f"{comp['fecha'][8:10]}/{comp['fecha'][5:7]}/{comp['fecha'][:4]}"
-    y_comp = campos(col2, y0 - 26, [
-        ("R.U.C.:", emisor["ruc"]),
-        ("Número:", _numero(comp)),
-        ("Fecha:", fecha + (f"  {comp['hora'][:5]}" if comp.get("hora") else "")),
-    ], XR - col2)
-    # caja del total
-    by = y_comp - 8
-    c.setFillColor(P["azul"])
-    c.rect(col2 - 10, by - 30, XR - col2 + 10, 30, stroke=0, fill=1)
-    c.setFillColor(white)
-    c.setFont(F["m"], 10)
-    c.drawString(col2 + 4, by - 19.5, "Total:")
-    c.setFont(F["b"], 12)
-    c.drawRightString(XR - 12, by - 20, f"{sim} {calc['total']:,.2f}")
+    venc = comp.get("vencimiento")
+    venc = f"{venc[8:10]}/{venc[5:7]}/{venc[:4]}" if venc else "-"
+    yd = y0 - 36
+    for k, v in (("Fecha de emisión", fecha + (f"  {comp['hora'][:5]}" if comp.get("hora") else "")),
+                 ("Fecha de vencimiento", venc), ("Tipo de moneda", "SOLES" if sim == "S/" else "DÓLARES"),
+                 ("Forma de pago", "Contado")):
+        c.setFillColor(P["gris"])
+        c.setFont(F["r"], 7.8)
+        c.drawString(xd, yd, k)
+        c.drawString(xd + 98, yd, ":")
+        c.setFillColor(P["noche"])
+        c.setFont(F["m"], 7.8)
+        c.drawRightString(XR, yd, v)
+        yd -= 12
 
     # ---------- Tabla ----------
-    top_tabla = min(y_cli, by - 30) - 30
-    cols = {"n": (TX + SB) / 2, "desc": SB + 14, "pu": XR - 150, "cant": XR - 92, "imp": XR - 12}
-    ancho_desc = cols["pu"] - 60 - cols["desc"]
+    cx = {"desc": ML + 14, "cant": ML + 262, "pu": ML + 340, "imp": XR - 10}
 
     def cabecera(y):
         c.setFillColor(P["noche"])
-        c.rect(TX, y - 34, XR - TX, 34, stroke=0, fill=1)
-        c.setFillColor(white)
-        c.setFont(F["m"], 9)
-        c.drawCentredString(cols["n"], y - 21, "N.º")
-        c.drawString(cols["desc"], y - 21, "Descripción")
-        c.drawRightString(cols["pu"], y - 21, "P. Unit.")
-        c.drawCentredString(cols["cant"], y - 21, "Cant.")
-        c.drawRightString(cols["imp"], y - 21, "Importe")
-        return y - 34
+        c.setFont(F["b"], 10)
+        c.drawString(cx["desc"], y, "Descripción")
+        c.drawRightString(cx["cant"], y, "Cantidad")
+        c.drawRightString(cx["pu"], y, "Precio")
+        c.drawRightString(cx["imp"], y, "Importe")
+        c.setStrokeColor(P["azul"])
+        c.setLineWidth(1.2)
+        c.line(ML, y - 12, XR, y - 12)
+        return y - 12
 
-    y = cabecera(top_tabla)
+    y = cabecera(min(y, yd) - 30)
     for ln in calc["lineas"]:
-        dl = _lineas(ln["descripcion"], F["m"], 9.5, ancho_desc)
-        alto = max(38, len(dl) * 13 + 22)
-        if y - alto < 260:
+        dl = _lineas(ln["descripcion"], F["m"], 9.5, 190)
+        afe = {"10": "Gravado", "20": "Exonerado", "30": "Inafecto"}[ln["afectacion"]]
+        sub = (f"Unidad: UNIDAD  ·  Valor unit.(*) {sim} {ln['valor_unit']:,.2f}  ·  "
+               f"Desc.(*) {sim} 0.00  ·  {afe}")
+        sl = _lineas(sub, F["r"], 7, 200)
+        alto = 16 + len(dl) * 12 + len(sl) * 9 + 10
+        if y - alto < 270:
             c.showPage()
-            franja(False)
-            pie_oscuro()
-            y = cabecera(H - 40)
-        # celda del número (oscura, dentro de la franja)
-        c.setFillColor(P["noche"])
-        c.rect(TX, y - alto, SB - TX, alto, stroke=0, fill=1)
-        c.setStrokeColor(_alpha(white, 0.18))
-        c.setLineWidth(0.6)
-        c.line(TX, y - alto, SB, y - alto)
-        c.setFillColor(white)
-        c.setFont(F["m"], 9.5)
-        c.drawCentredString(cols["n"], y - alto / 2 - 3.5, str(ln["n"]))
-        # texto
-        yy = y - alto / 2 + (len(dl) - 1) * 6.5 - 3.5
+            decorado(False)
+            y = cabecera(T(60))
+        yy = y - 20
         c.setFillColor(P["noche"])
         for t in dl:
             c.setFont(F["m"], 9.5)
-            c.drawString(cols["desc"], yy, t)
-            yy -= 13
-        ym = y - alto / 2 - 3.5
+            c.drawString(cx["desc"], yy, t)
+            yy -= 12
+        c.setFillColor(P["gris"])
+        for t in sl:
+            c.setFont(F["r"], 7)
+            c.drawString(cx["desc"], yy + 1, t)
+            yy -= 9
         c.setFillColor(P["txt"])
         c.setFont(F["r"], 9.5)
-        c.drawRightString(cols["pu"], ym, f"{sim} {ln['precio']:,.2f}")
-        c.drawCentredString(cols["cant"], ym, _cant(ln["cantidad"]))
-        c.setFont(F["m"], 9.5)
-        c.drawRightString(cols["imp"], ym, f"{sim} {ln['importe']:,.2f}")
-        if ln["afectacion"] != "10":
-            c.setFillColor(P["gris"])
-            c.setFont(F["r"], 7)
-            c.drawRightString(cols["imp"], ym - 10, "Exonerado" if ln["afectacion"] == "20" else "Inafecto")
-        c.setStrokeColor(P["azul"])
-        c.setLineWidth(0.9)
-        c.line(SB, y - alto, XR, y - alto)
+        c.drawRightString(cx["cant"], y - 20, f"{ln['cantidad']:.2f}")
+        c.drawRightString(cx["pu"], y - 20, f"{sim} {ln['precio']:,.2f}")
+        c.setFillColor(P["noche"])
+        c.setFont(F["b"], 9.5)
+        c.drawRightString(cx["imp"], y - 20, f"{sim} {ln['importe']:,.2f}")
         y -= alto
-    # remate oscuro bajo la columna de números
-    c.setFillColor(P["noche"])
-    c.rect(TX, y - 26, SB - TX, 26, stroke=0, fill=1)
+        c.setStrokeColor(P["linea"])
+        c.setLineWidth(0.6)
+        c.line(ML, y, XR, y)
+    c.setStrokeColor(P["azul"])
+    c.setLineWidth(1.2)
+    c.line(ML, y, XR, y)
 
-    # ---------- Bloque inferior ----------
-    y -= 30
-    filas = _filas_totales(calc)
-    alto_inf = 200
-    if y - alto_inf < 40:
+    # ---------- Pago (izq.) y totales (der.) ----------
+    if y < 300:
         c.showPage()
-        franja(False)
-        pie_oscuro()
-        y = H - 50
-    # izquierda: forma de pago, importe en letras, info SUNAT
-    xl = X0
-    ancho_l = col2 - X0 - 20
-    yl = y - 4
-
-    def seccion(titulo, yl):
-        c.setFillColor(P["azul"])
-        c.setFont(F["m"], 10)
-        c.drawString(xl, yl, titulo)
-        return yl - 15
-
-    yl = seccion("Forma de pago", yl)
-    for k, v in (("Condición:", "Contado"), ("Moneda:", "Soles" if sim == "S/" else "Dólares")):
+        decorado(False)
+        y = T(60)
+    y -= 22
+    yl = y
+    c.setFillColor(P["noche"])
+    c.setFont(F["b"], 10)
+    c.drawString(cx["desc"], yl, "Forma de pago")
+    yl -= 15
+    for k, v in (("Condición", "Contado"), ("Moneda", "Soles (PEN)" if sim == "S/" else "Dólares (USD)"),
+                 ("Total a pagar", f"{sim} {calc['total']:,.2f}")):
         c.setFillColor(P["noche"])
-        c.setFont(F["m"], 8.5)
-        c.drawString(xl, yl, k)
+        c.setFont(F["m"], 7.8)
+        c.drawString(cx["desc"], yl, k)
+        c.drawString(cx["desc"] + 62, yl, ":")
         c.setFillColor(P["txt"])
-        c.setFont(F["r"], 8.5)
-        c.drawString(xl + 62, yl, v)
-        yl -= 12
-    yl -= 10
-    yl = seccion("Importe en letras", yl)
-    yl = _txt(c, leyenda.replace("SON: ", "").capitalize(), xl, yl, ancho_l, F["r"], 8.5, 12, P["txt"])
-    yl -= 10
-    yl = seccion("Información SUNAT", yl)
-    yl = _txt(c, f"Representación impresa de la {SUBTITULO[comp['tipo']].lower()}. "
-                 "Puede verificarla en www.sunat.gob.pe con el código QR.", xl, yl, ancho_l,
-              F["r"], 7.8, 10.5, P["txt"])
-    if hash_:
-        _txt(c, f"Hash: {hash_}", xl, yl - 2, ancho_l, F["l"], 7.2, 9.5, P["gris"])
+        c.setFont(F["r"], 7.8)
+        c.drawString(cx["desc"] + 70, yl, v)
+        yl -= 11.5
+    yl -= 8
+    c.setFillColor(P["noche"])
+    c.setFont(F["b"], 10)
+    c.drawString(cx["desc"], yl, "Importe en letras")
+    yl = _txt(c, leyenda, cx["desc"], yl - 14, 170, F["r"], 7.8, 10.5, P["txt"])
 
-    # derecha: subtotales, total y QR
-    xr = col2
+    xt = 268
     yr = y
+    filas = [("Op. Gravada", calc["gravado"]), ("Op. Exonerada", calc["exonerado"]),
+             ("Op. Inafecta", calc["inafecto"]), ("ISC", 0), ("IGV", calc["igv"]), ("ICBPER", 0),
+             ("Otros Cargos", 0), ("Otros Tributos", 0), ("Monto de Redondeo", 0)]
     for k, v in filas:
-        c.setFillColor(P["noche"])
-        c.setFont(F["m"], 9)
-        c.drawString(xr, yr, k)
-        c.setFillColor(P["txt"])
-        c.setFont(F["r"], 9)
-        c.drawRightString(XR - 12, yr, f"{sim} {v:,.2f}")
-        yr -= 16
+        activo = bool(v) or k in ("Op. Gravada", "IGV")
+        c.setFillColor(P["noche"] if activo else P["gris"])
+        c.setFont(F["m"] if activo else F["r"], 8.3 if activo else 7.5)
+        c.drawRightString(cx["pu"] + 4, yr, k)
+        c.drawRightString(cx["imp"], yr, f"{sim} {v:,.2f}")
+        yr -= 12.5 if activo else 10.5
+    yr -= 4
+    c.setStrokeColor(P["linea"])
+    c.setLineWidth(0.6)
+    c.line(xt, yr + 8, XR, yr + 8)
+    c.setFillColor(P["noche"])
+    c.setFont(F["b"], 11)
+    c.drawRightString(cx["pu"] + 4, yr - 6, "Importe Total")
     c.setFillColor(P["azul"])
-    c.rect(xr - 10, yr - 26, XR - xr + 10, 34, stroke=0, fill=1)
-    c.setFillColor(white)
-    c.setFont(F["m"], 10.5)
-    c.drawString(xr + 4, yr - 13, "Total:")
     c.setFont(F["b"], 13)
-    c.drawRightString(XR - 12, yr - 14, f"{sim} {calc['total']:,.2f}")
-    q = 84
-    qy = yr - 40 - q
-    qx = XR - q - (XR - xr - q) / 2 + 5
+    c.drawRightString(cx["imp"], yr - 6.5, f"{sim} {calc['total']:,.2f}")
+
+    # ---------- Información SUNAT (izq.) y QR (der.) ----------
+    yb = min(yl, yr - 20) - 26
+    yb = min(yb, 250)
+    c.setFillColor(P["noche"])
+    c.setFont(F["b"], 10)
+    c.drawString(ML, yb, "Información SUNAT")
+    nombre_cpe = "la Boleta de Venta Electrónica" if comp["tipo"] == "03" else "la Factura Electrónica"
+    yb = _txt(c, f"Esta es una representación impresa de {nombre_cpe}. El adquirente puede consultar su "
+                 "validez en SUNAT Virtual: www.sunat.gob.pe, en Opciones sin Clave SOL / Consulta de "
+                 "Validez del CPE. (*) Sin impuestos. (**) Incluye impuestos, de ser Op. Gravada.",
+              ML, yb - 14, 250, F["r"], 7.3, 9.8, P["gris"])
+    if hash_:
+        yb = _txt(c, f"Hash: {hash_}", ML, yb - 1, 250, F["l"], 6.8, 9, P["gris"])
+    c.setStrokeColor(P["azul"])
+    c.setLineWidth(1.2)
+    c.line(ML, yb - 2, ML + 40, yb - 2)
+    yb -= 18
+    for tipo, _, valor in _contactos(emisor)[:4]:
+        _icono(c, tipo, ML, yb - 3, 11, P["azul"])
+        _txt(c, valor, ML + 17, yb, 230, F["r"], 7.5, 9.5, P["txt"])
+        yb -= 14
+
+    q = 86
+    qx, qy = XR - q - 22, 118
     _qr(c, _datos_qr(emisor, comp, calc, hash_), qx, qy, q)
     c.setStrokeColor(P["noche"])
     c.setLineWidth(0.6)
-    c.line(xr, qy - 8, XR, qy - 8)
+    c.line(qx - 14, qy - 8, qx + q + 14, qy - 8)
     c.setFillColor(P["noche"])
-    c.setFont(F["m"], 7.5)
-    c.drawCentredString((xr + XR) / 2, qy - 20, "CONSULTA EN SUNAT")
+    c.setFont(F["b"], 8.5)
+    c.drawCentredString(qx + q / 2, qy - 21, "Consulta en SUNAT")
+    c.setFillColor(P["gris"])
+    c.setFont(F["r"], 7)
+    c.drawCentredString(qx + q / 2, qy - 31, "Escanea para validar")
+
+    # ---------- Franja inferior y agradecimiento ----------
+    c.setFillColor(P["azul"])
+    c.rect(0, 52, 250, 14, stroke=0, fill=1)
+    texto = emisor.get("pie") or "Gracias por su preferencia"
+    tam = 14
+    while c.stringWidth(texto, F["b"], tam) > XR - 262 and tam > 8:
+        tam -= 0.5
+    c.setFillColor(P["noche"])
+    c.setFont(F["b"], tam)
+    c.drawRightString(XR, 54, texto)
 
     if borrador:
         _marca_borrador(c, W, H)
@@ -517,20 +575,39 @@ def _ticket(ruta, emisor, comp, calc, leyenda, hash_, borrador):
     img = _logo(emisor.get("logo"))
 
     def dibujar(c, H):
-        alto_cab = 122 if img else 80
+        transparente = _logo_transparente(emisor.get("logo"))
+        lin_rs = _lineas(emisor["razon_social"], F["b"], 7.5, A)
+        lin_dir = _lineas(emisor.get("direccion") or "", F["r"], 6.5, A) if emisor.get("direccion") else []
+        alto_logo = 56 if img else 20
+        alto_cab = 16 + alto_logo + 10 + len(lin_rs) * 9.5 + 11 + len(lin_dir) * 8.5 + 10
         c.setFillColor(P["azul"])
         c.rect(0, H - alto_cab, W, alto_cab, stroke=0, fill=1)
-        y = H - 12
+        y = H - 14
         if img:
-            _logo_en_tarjeta(c, img, (W - 46) / 2, y - 46, 46, 9)
-            y -= 62
-        c.setFillColor(white)
-        c.setFont(F["b"], 14)
-        c.drawCentredString(W / 2, y, emisor.get("nombre_comercial") or emisor["razon_social"])
-        y -= 12
-        if emisor.get("nombre_comercial"):
-            y = _txt(c, emisor["razon_social"], W / 2, y, A, F["r"], 6.5, 8.5, _alpha(white, 0.85), True)
-        _txt(c, f"RUC {emisor['ruc']}", W / 2, y, A, F["m"], 7.5, 9, white, True)
+            c.setFillAlpha(1)
+            iw, ih = img.getSize()
+            esc = min((A * 0.7) / iw, alto_logo / ih)
+            w, h = iw * esc, ih * esc
+            if transparente:
+                img2 = _logo_sobre_color(emisor.get("logo"), P["azul"]) or img
+                iw2, ih2 = img2.getSize()
+                esc2 = min((A * 0.7) / iw2, alto_logo / ih2) * 0.8
+                w2, h2 = iw2 * esc2, ih2 * esc2
+                c.drawImage(img2, (W - w2) / 2, y - (h + h2) / 2, w2, h2, mask="auto")
+            else:
+                c.setFillColor(white)
+                c.roundRect((W - w) / 2 - 6, y - h - 6, w + 12, h + 12, 8, stroke=0, fill=1)
+                c.drawImage(img, (W - w) / 2, y - h, w, h, mask="auto")
+            y -= alto_logo + 12
+        else:
+            c.setFillColor(white)
+            c.setFont(F["b"], 14)
+            c.drawCentredString(W / 2, y - 12, emisor.get("nombre_comercial") or "")
+            y -= 30
+        y = _txt(c, emisor["razon_social"], W / 2, y, A, F["b"], 7.5, 9.5, white, True)
+        y = _txt(c, f"RUC {emisor['ruc']}", W / 2, y, A, F["m"], 7.5, 11, white, True)
+        if lin_dir:
+            _txt(c, emisor["direccion"], W / 2, y, A, F["r"], 6.5, 8.5, _alpha(white, 0.85), True)
 
         y = H - alto_cab - 28
         _titulo_espaciado(c, TITULO[comp["tipo"]], 0, y, F["b"], 19, 4, P["noche"],
@@ -551,13 +628,17 @@ def _ticket(ruta, emisor, comp, calc, leyenda, hash_, borrador):
         fecha = f"{comp['fecha'][8:10]}/{comp['fecha'][5:7]}/{comp['fecha'][:4]}"
         if comp.get("hora"):
             fecha += f"  {comp['hora'][:5]}"
-        for k, v in (("Nombre:", cli.get("nombre") or "CLIENTES VARIOS"),
+        filas_cli = [("Señor(es):", cli.get("nombre") or "CLIENTES VARIOS"),
                      (TIPOS_DOC.get(cli.get("tipo_doc", "-"), "Doc.") + ":", cli.get("num_doc") or "-"),
-                     ("Fecha:", fecha), ("Pago:", "Contado")):
+                     ("Emisión:", fecha), ("Moneda:", "SOLES" if sim == "S/" else "DÓLARES"),
+                     ("Pago:", "Contado")]
+        if comp.get("observacion"):
+            filas_cli.append(("Observación:", comp["observacion"]))
+        for k, v in filas_cli:
             c.setFillColor(P["noche"])
             c.setFont(F["m"], 7.5)
             c.drawString(M, y, k)
-            y = _txt(c, v, M + 44, y, A - 44, F["r"], 7.5, 10, P["txt"])
+            y = _txt(c, v, M + 50, y, A - 50, F["r"], 7.5, 10, P["txt"])
         y -= 6
         c.setFillColor(P["noche"])
         c.rect(M, y - 18, A, 18, stroke=0, fill=1)
@@ -583,7 +664,7 @@ def _ticket(ruta, emisor, comp, calc, leyenda, hash_, borrador):
                 yy -= 9.5
             c.setFillColor(P["gris"])
             c.setFont(F["r"], 7.2)
-            c.drawString(M + 24, yy, f"{_cant(ln['cantidad'])} x {sim} {ln['precio']:,.2f}")
+            c.drawString(M + 24, yy, f"{ln['cantidad']:.2f} UNIDAD x V.U. {ln['valor_unit']:,.2f}")
             c.setFillColor(P["txt"])
             c.setFont(F["m"], 7.8)
             c.drawRightString(W - M, yy, f"{sim} {ln['importe']:,.2f}")
@@ -592,23 +673,23 @@ def _ticket(ruta, emisor, comp, calc, leyenda, hash_, borrador):
             c.line(M + 18, y - alto, W - M, y - alto)
             y -= alto
         y -= 14
-        for k, v in _filas_totales(calc):
-            c.setFillColor(P["noche"])
-            c.setFont(F["m"], 7.8)
+        for k, v in (("Op. Gravada", calc["gravado"]), ("Op. Exonerada", calc["exonerado"]),
+                     ("Op. Inafecta", calc["inafecto"]), ("ISC", 0), ("IGV", calc["igv"]), ("ICBPER", 0),
+                     ("Otros Cargos", 0), ("Otros Tributos", 0), ("Monto de Redondeo", 0)):
+            c.setFillColor(P["noche"] if v else P["gris"])
+            c.setFont(F["m"] if v else F["r"], 7.4)
             c.drawString(M, y, k)
-            c.setFillColor(P["txt"])
-            c.setFont(F["r"], 7.8)
             c.drawRightString(W - M, y, f"{sim} {v:,.2f}")
-            y -= 12
+            y -= 10.5
         c.setFillColor(P["azul"])
         c.rect(M, y - 22, A, 26, stroke=0, fill=1)
         c.setFillColor(white)
         c.setFont(F["m"], 9)
-        c.drawString(M + 8, y - 12, "Total:")
+        c.drawString(M + 8, y - 12, "Importe Total:")
         c.setFont(F["b"], 12)
         c.drawRightString(W - M - 8, y - 13, f"{sim} {calc['total']:,.2f}")
         y -= 38
-        y = _txt(c, leyenda, M, y, A, F["r"], 6.8, 9, P["gris"])
+        y = _txt(c, leyenda, M, y, A, F["m"], 6.8, 9, P["noche"])
         y -= 6
         q = 90
         _qr(c, _datos_qr(emisor, comp, calc, hash_), (W - q) / 2, y - q, q)
@@ -617,8 +698,12 @@ def _ticket(ruta, emisor, comp, calc, leyenda, hash_, borrador):
         c.setFont(F["m"], 6.8)
         c.drawCentredString(W / 2, y, "CONSULTA EN SUNAT")
         y -= 11
-        y = _txt(c, f"Representación impresa de la {SUBTITULO[comp['tipo']].lower()}. "
-                    "Verifique en www.sunat.gob.pe", W / 2, y, A, F["r"], 6.6, 8.5, P["gris"], True)
+        nombre_cpe = "la Boleta de Venta Electrónica" if comp["tipo"] == "03" else "la Factura Electrónica"
+        y = _txt(c, f"Representación impresa de {nombre_cpe}. Consulte su validez en SUNAT Virtual: "
+                    "www.sunat.gob.pe, Opciones sin Clave SOL / Consulta de Validez del CPE.",
+                 W / 2, y, A, F["r"], 6.4, 8.3, P["gris"], True)
+        y = _txt(c, "(*) Sin impuestos. (**) Incluye impuestos, de ser Op. Gravada.", W / 2, y, A,
+                 F["r"], 6.2, 8, P["gris"], True)
         if hash_:
             y = _txt(c, f"Hash: {hash_}", W / 2, y, A, F["l"], 6, 8, P["gris"], True)
         contacto = " · ".join(v for v in (emisor.get("telefono"), emisor.get("web")) if v)
