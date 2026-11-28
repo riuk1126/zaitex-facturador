@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import actualizador, firma, marca, montos, pdf, servicio
+from . import actualizador, consulta, firma, marca, montos, pdf, servicio
 
 ventana = None  # proceso de la ventana del programa (lo asigna el lanzador)
 
@@ -82,6 +82,7 @@ class Manejador(BaseHTTPRequestHandler):
                 cfg = servicio.leer_config()
                 cfg["cert_clave"] = "••••" if cfg["cert_clave"] else ""
                 cfg["clave_sol"] = "••••" if cfg["clave_sol"] else ""
+                cfg["consulta_token"] = "••••" if cfg["consulta_token"] else ""
                 cfg["tiene_logo"] = True   # si no subió uno, se usa el de Zaitex
                 cfg["tiene_cert"] = bool(cfg["cert_ruta"] and os.path.exists(cfg["cert_ruta"]))
                 cfg["carpeta"] = str(servicio.CARPETA)
@@ -95,6 +96,14 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._archivo(logo)
             if p == "/api/actualizacion":
                 return self._json(actualizador.estado)
+            if p == "/api/consulta":
+                q = parse_qs(u.query)
+                try:
+                    r = servicio.buscar_documento(servicio.leer_config(), q.get("tipo", [""])[0],
+                                                  q.get("numero", [""])[0], q.get("forzar", ["0"])[0] == "1")
+                    return self._json(r)
+                except consulta.ErrorConsulta as e:
+                    return self._json({"error": str(e)}, 400)
             if p == "/api/resumen":
                 return self._json(servicio.resumen(servicio.leer_config()["entorno"]))
             if p == "/api/clientes":
@@ -135,7 +144,7 @@ class Manejador(BaseHTTPRequestHandler):
                 cfg = servicio.leer_config()
                 for k in servicio.CONFIG_DEFECTO:
                     if k in nuevo and k not in ("logo", "cert_ruta"):
-                        if k in ("cert_clave", "clave_sol") and nuevo[k] == "••••":
+                        if k in ("cert_clave", "clave_sol", "consulta_token") and nuevo[k] == "••••":
                             continue
                         cfg[k] = str(nuevo[k]).strip()
                 cfg["ruc"] = cfg["ruc"].replace(" ", "")

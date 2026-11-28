@@ -23,6 +23,7 @@ CONFIG_DEFECTO = {
     "serie_factura": "F001", "serie_boleta": "B001",
     "cert_ruta": "", "cert_clave": "", "usuario_sol": "", "clave_sol": "",
     "entorno": "beta",
+    "consulta_proveedor": "decolecta", "consulta_token": "",
 }
 
 
@@ -41,6 +42,9 @@ def preparar_carpeta():
             id INTEGER PRIMARY KEY AUTOINCREMENT, tipo_doc TEXT, num_doc TEXT,
             nombre TEXT, direccion TEXT, email TEXT, usos INTEGER DEFAULT 0,
             UNIQUE(tipo_doc, num_doc))""")
+        con.execute("""CREATE TABLE IF NOT EXISTS consultas (
+            tipo_doc TEXT, num_doc TEXT, nombre TEXT, direccion TEXT, estado TEXT,
+            condicion TEXT, fecha TEXT, PRIMARY KEY(tipo_doc, num_doc))""")
         con.execute("""CREATE TABLE IF NOT EXISTS productos (
             id INTEGER PRIMARY KEY AUTOINCREMENT, descripcion TEXT UNIQUE,
             precio REAL, afectacion TEXT DEFAULT '10', usos INTEGER DEFAULT 0)""")
@@ -321,3 +325,30 @@ def eliminar_comprobante(id_):
             (Path(carpeta) / f).unlink()
         except OSError:
             pass
+
+
+# ---------------- Búsqueda de RUC / DNI ----------------
+def buscar_documento(cfg, tipo_doc, numero, forzar=False):
+    """Primero busca en tus clientes y consultas guardadas (no gasta consultas);
+    si no está, pregunta al servicio externo y guarda el resultado."""
+    from . import consulta
+    numero = (numero or "").strip()
+    if not forzar:
+        with _db() as con:
+            f = con.execute("SELECT nombre, direccion FROM clientes WHERE tipo_doc=? AND num_doc=?",
+                            (tipo_doc, numero)).fetchone()
+            g = con.execute("""SELECT nombre, direccion, estado, condicion, fecha FROM consultas
+                               WHERE tipo_doc=? AND num_doc=?""", (tipo_doc, numero)).fetchone()
+        reciente = g and g[4] >= (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
+        if f and f[0] and (tipo_doc != "6" or reciente):
+            return {"nombre": f[0], "direccion": f[1] or (g[1] if g else ""),
+                    "estado": g[2] if g else "", "condicion": g[3] if g else "", "fuente": "guardado"}
+        if g and reciente:
+            return {"nombre": g[0], "direccion": g[1], "estado": g[2], "condicion": g[3], "fuente": "guardado"}
+    r = consulta.consultar(tipo_doc, numero, cfg.get("consulta_proveedor"), cfg.get("consulta_token"))
+    with _db() as con:
+        con.execute("""INSERT OR REPLACE INTO consultas VALUES (?,?,?,?,?,?,?)""",
+                    (tipo_doc, numero, r["nombre"], r["direccion"], r["estado"], r["condicion"],
+                     datetime.date.today().isoformat()))
+    r["fuente"] = "consulta"
+    return r

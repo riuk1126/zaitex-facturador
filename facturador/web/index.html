@@ -182,7 +182,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid v
       <div class="card"><h2>Cliente</h2>
         <div class="grid">
           <div><label>Tipo de documento</label><select id="cTipo"><option value="1">DNI</option><option value="6">RUC</option><option value="4">Carné de extranjería</option><option value="7">Pasaporte</option><option value="-">Sin documento</option></select></div>
-          <div class="ac"><label>Número</label><input id="cNum" inputmode="numeric" autocomplete="off"><div class="sug oculto" id="sugNum"></div></div>
+          <div class="ac"><label>Número</label><input id="cNum" inputmode="numeric" autocomplete="off" maxlength="11"><div class="sug oculto" id="sugNum"></div><small id="cEstado" class="muted" style="display:block;margin-top:4px;min-height:15px"></small></div>
           <div class="ac" style="grid-column:span 2"><label id="lblNombre">Nombre completo</label><input id="cNombre" autocomplete="off" placeholder="Escribe para buscar un cliente guardado"><div class="sug oculto" id="sugNombre"></div></div>
           <div style="grid-column:1/-1"><label>Dirección (opcional)</label><input id="cDir"></div>
           <div style="grid-column:1/-1"><label>Observación (opcional)</label><input id="cObs" maxlength="200" placeholder="Ej. Pago por transferencia"></div>
@@ -228,7 +228,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid v
     <div class="card"><h2 id="cliFormT">Agregar cliente</h2>
       <input type="hidden" id="fcId">
       <label>Tipo</label><select id="fcTipo"><option value="1">DNI</option><option value="6">RUC</option><option value="4">Carné de extranjería</option><option value="7">Pasaporte</option></select>
-      <label style="margin-top:10px">Número</label><input id="fcNum">
+      <label style="margin-top:10px">Número</label><input id="fcNum" inputmode="numeric" maxlength="11"><small id="fcEstado" class="muted" style="display:block;margin-top:4px;min-height:15px"></small>
       <label style="margin-top:10px">Nombre o razón social</label><input id="fcNombre">
       <label style="margin-top:10px">Dirección</label><input id="fcDir">
       <button class="btn p full" style="margin-top:14px" id="guardarCli">Guardar cliente</button>
@@ -319,6 +319,14 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid v
         </div>
         <p class="muted">En modo Pruebas no hace falta: el programa usa el usuario de pruebas de la SUNAT.</p>
       </div>
+      <div class="card"><h2>Consulta de RUC y DNI</h2>
+        <p class="muted" style="margin-top:-6px">Al escribir un RUC o DNI al emitir, el nombre y la dirección se llenan solos.</p>
+        <div class="grid">
+          <div><label>Servicio</label><select id="consulta_proveedor"><option value="decolecta">Decolecta</option><option value="apiinti">apiinti.dev</option></select></div>
+          <div><label>Clave (token) del servicio</label><input type="password" id="consulta_token" placeholder="Pega aquí tu token"></div>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sm" id="probarConsulta">Guardar y probar</button><span class="muted" id="consultaRes"></span></div>
+      </div>
       <button class="btn p" id="guardarSunat">Guardar</button>
     </div>
     <div class="ayuda"><b>Pasos para pasar a Producción</b>
@@ -366,7 +374,7 @@ function saludo(){const h=new Date().getHours();const s=h<12?"Buenos días":h<19
 function aplicarTema(c){const r=document.documentElement.style;r.setProperty("--p",c.color_primario);r.setProperty("--a",c.color_acento||c.color_primario);r.setProperty("--s",c.color_secundario);r.setProperty("--o",c.color_oscuro)}
 async function cargarConfig(){
   CFG=await api("/api/config");aplicarTema(CFG);
-  for(const k of ["ruc","razon_social","nombre_comercial","direccion","ubigeo","telefono","email","web","pie","serie_factura","serie_boleta","usuario_sol","clave_sol","cert_clave","color_primario","color_secundario","color_acento","color_oscuro"]){const e=document.getElementById(k);if(e)e.value=CFG[k]||""}
+  for(const k of ["ruc","razon_social","nombre_comercial","direccion","ubigeo","telefono","email","web","pie","serie_factura","serie_boleta","usuario_sol","clave_sol","cert_clave","color_primario","color_secundario","color_acento","color_oscuro","consulta_proveedor","consulta_token"]){const e=document.getElementById(k);if(e)e.value=CFG[k]||""}
   $$("input[name=entorno]").forEach(r=>r.checked=r.value===CFG.entorno);
   $$(".pl").forEach(b=>b.classList.toggle("act",b.dataset.pl===CFG.plantilla));$("#ePlantilla").value=CFG.plantilla||"moderna";
   const t=$("#entornoTag");t.className="entorno "+(CFG.entorno==="produccion"?"prod":"beta");t.querySelector("span").textContent=CFG.entorno==="produccion"?"Producción · comprobantes reales":"Modo de pruebas";
@@ -384,7 +392,9 @@ $("#btnColoresZaitex").onclick=async()=>{try{await post("/api/colores_zaitex");a
 $$(".pl").forEach(b=>b.onclick=()=>{$$(".pl").forEach(x=>x.classList.toggle("act",x===b));CFG.plantilla=b.dataset.pl;vistaPrevia(true)});
 $("#guardarMarca").onclick=async()=>{try{const d=val(["ruc","razon_social","nombre_comercial","direccion","ubigeo","telefono","email","web","pie","serie_factura","serie_boleta","color_primario","color_secundario","color_acento","color_oscuro"]);d.plantilla=CFG.plantilla||"moderna";await post("/api/config",d);await cargarConfig();vistaPrevia(true);toast("Cambios guardados")}catch(x){toast(x.message,1)}};
 $("#certFile").onchange=async e=>{try{await subir("cert",e.target.files[0]);await cargarConfig();toast("Certificado cargado. Escribe su contraseña y pruébalo.")}catch(x){toast(x.message,1)}};
-$("#guardarSunat").onclick=async()=>{try{const d=val(["usuario_sol","clave_sol","cert_clave"]);d.entorno=$("input[name=entorno]:checked").value;
+$("#probarConsulta").onclick=async()=>{const r=$("#consultaRes");r.textContent="Probando…";try{await post("/api/config",val(["consulta_proveedor","consulta_token"]));
+  const d=await api(`/api/consulta?tipo=6&numero=${encodeURIComponent(CFG.ruc||"20614333082")}&forzar=1`);r.textContent="✓ Funciona: "+d.nombre;r.style.color="var(--ok)";await cargarConfig()}catch(x){r.textContent=x.message;r.style.color="var(--err)"}};
+$("#guardarSunat").onclick=async()=>{try{const d=val(["usuario_sol","clave_sol","cert_clave","consulta_proveedor","consulta_token"]);d.entorno=$("input[name=entorno]:checked").value;
   if(d.entorno==="produccion"&&CFG.entorno!=="produccion"&&!confirm("¿Pasar a Producción? Desde ahora los comprobantes serán reales ante la SUNAT."))return;
   await post("/api/config",d);await cargarConfig();toast("Guardado")}catch(x){toast(x.message,1)}};
 $("#probarCert").onclick=async()=>{try{await post("/api/config",val(["cert_clave"]));const r=await post("/api/probar_certificado");toast(`Certificado válido hasta el ${r.vence}`)}catch(x){toast(x.message,1)}};
@@ -440,7 +450,26 @@ function mostrarResultado(r){const ok=r.estado==="ACEPTADO"||r.estado==="OBSERVA
   $("#mTexto").textContent=(r.codigo&&r.codigo!=="0"?`[${r.codigo}] `:"")+r.mensaje+(pend?" Puedes reenviarlo desde el Historial (tienes hasta 3 días).":"");
   $("#modal").classList.add("show")}
 $("#mPdf").onclick=()=>window.open(`/api/archivo/${ultimoId}/pdf`);
-$("#mCerrar").onclick=()=>{$("#modal").classList.remove("show");$("#items").innerHTML="";fila();["cNum","cNombre","cDir","cObs"].forEach(i=>$("#"+i).value="");cargarChips()};
+$("#mCerrar").onclick=()=>{$("#modal").classList.remove("show");$("#items").innerHTML="";fila();["cNum","cNombre","cDir","cObs"].forEach(i=>$("#"+i).value="");$("#cEstado").textContent="";cargarChips()};
+
+// ---------- búsqueda automática por RUC / DNI ----------
+function buscadorDoc(numEl,tipoEl,nombreEl,dirEl,estadoEl,alCambiarTipo){let t,ultimo="";
+  numEl.addEventListener("input",()=>{numEl.value=numEl.value.replace(/\D/g,"");clearTimeout(t);const n=numEl.value;
+    if(n.length===11&&tipoEl.value!=="6"){tipoEl.value="6";alCambiarTipo&&alCambiarTipo()}
+    const tipoDoc=tipoEl.value;const listo=(tipoDoc==="6"&&n.length===11)||(tipoDoc==="1"&&n.length===8);
+    if(!listo){estadoEl.textContent="";estadoEl.style.color="";return}
+    if(n===ultimo)return;
+    t=setTimeout(async()=>{ultimo=n;estadoEl.style.color="";estadoEl.textContent="Buscando…";
+      try{const d=await api(`/api/consulta?tipo=${tipoDoc}&numero=${n}`);if(numEl.value!==n)return;
+        nombreEl.value=d.nombre;if(d.direccion&&(!dirEl.value||dirEl.dataset.auto==="1")){dirEl.value=d.direccion;dirEl.dataset.auto="1"}
+        const malo=(d.estado&&d.estado!=="ACTIVO")||(d.condicion&&d.condicion!=="HABIDO");
+        if(malo){estadoEl.textContent=`⚠ Ojo: RUC ${d.estado||""} ${d.condicion?"· "+d.condicion:""}`;estadoEl.style.color="var(--err)"}
+        else{estadoEl.textContent=d.fuente==="guardado"?"✓ Cliente guardado":(tipoDoc==="6"?`✓ SUNAT${d.estado?": "+d.estado:""}${d.condicion?" · "+d.condicion:""}`:"✓ RENIEC");estadoEl.style.color="var(--ok)"}
+        calc&&0}
+      catch(x){ultimo="";estadoEl.textContent=x.message;estadoEl.style.color="var(--warn)"}},250)});
+  dirEl.addEventListener("input",()=>dirEl.dataset.auto="0")}
+buscadorDoc($("#cNum"),$("#cTipo"),$("#cNombre"),$("#cDir"),$("#cEstado"),ajustarCliente);
+buscadorDoc($("#fcNum"),$("#fcTipo"),$("#fcNombre"),$("#fcDir"),$("#fcEstado"));
 
 // ---------- historial ----------
 async function cargarHist(){const filas=await api("/api/historial?q="+encodeURIComponent($("#buscar").value));$("#histVacio").classList.toggle("oculto",!!filas.length);
