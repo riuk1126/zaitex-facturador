@@ -26,7 +26,16 @@ jobs:
           --name "Zaitex Facturador"
           --icon instalador/icono.ico
           --add-data "facturador/web;facturador/web"
+          --collect-all reportlab
+          --hidden-import facturador.servidor
           zaitex_facturador.py
+      - name: Probar el programa compilado
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\Zaitex Facturador\Zaitex Facturador.exe" -ArgumentList "--autoprueba" -PassThru
+          $p | Wait-Process -Timeout 120 -ErrorAction SilentlyContinue
+          if (-not $p.HasExited) { $p | Stop-Process -Force }
+          if (-not (Test-Path "$env:TEMP\zaitex_autoprueba.ok")) { Write-Error "El programa compilado no funciona"; exit 1 }
       - name: Instalar Inno Setup
         shell: pwsh
         run: |
@@ -58,7 +67,13 @@ jobs:
           --icon instalador/icono.png
           --osx-bundle-identifier com.zaitex.facturador
           --add-data "facturador/web:facturador/web"
+          --collect-all reportlab
+          --hidden-import facturador.servidor
           zaitex_facturador.py
+      - name: Probar el programa compilado
+        run: |
+          "dist/Zaitex Facturador.app/Contents/MacOS/Zaitex Facturador" --autoprueba
+          test -f "${TMPDIR:-/tmp}/zaitex_autoprueba.ok" || test -f /tmp/zaitex_autoprueba.ok
       - name: Crear instalador .dmg
         run: |
           mkdir -p dmg salida

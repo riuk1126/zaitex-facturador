@@ -35,7 +35,29 @@ def buscar_navegador():
     return None
 
 
+def autoprueba():
+    """Genera un PDF de ejemplo y sale. Lo usa GitHub para comprobar el instalador."""
+    import tempfile
+    from facturador import montos, pdf, ubl  # noqa: F401
+    from facturador import firma, sunat, marca, servidor as _s  # noqa: F401
+    items = [{"descripcion": "Prueba", "cantidad": 1, "precio": 100}]
+    calc = montos.calcular(items)
+    comp = {"tipo": "03", "serie": "B001", "numero": 1, "fecha": "2026-01-01", "hora": "10:00:00",
+            "cliente": {"tipo_doc": "1", "num_doc": "12345678", "nombre": "Prueba"}}
+    emisor = {"ruc": "20000000001", "razon_social": "PRUEBA"}
+    ubl.construir_xml(emisor, comp, calc, montos.monto_en_letras(calc["total"]))
+    for plantilla in ("moderna", "ticket"):
+        emisor["plantilla"] = plantilla
+        ruta = os.path.join(tempfile.gettempdir(), f"zaitex_autoprueba_{plantilla}.pdf")
+        pdf.generar_pdf(ruta, emisor, comp, calc, "SON: CIEN CON 00/100 SOLES", "hash", True)
+        assert os.path.getsize(ruta) > 1000
+    with open(os.path.join(tempfile.gettempdir(), "zaitex_autoprueba.ok"), "w") as f:
+        f.write("ok")
+
+
 def main():
+    if "--autoprueba" in sys.argv:
+        return autoprueba()
     srv = servidor.iniciar()
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     nav = buscar_navegador()
