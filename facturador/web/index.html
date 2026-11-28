@@ -471,6 +471,13 @@ function buscadorDoc(numEl,tipoEl,nombreEl,dirEl,estadoEl,alCambiarTipo){let t,u
 buscadorDoc($("#cNum"),$("#cTipo"),$("#cNombre"),$("#cDir"),$("#cEstado"),ajustarCliente);
 buscadorDoc($("#fcNum"),$("#fcTipo"),$("#fcNombre"),$("#fcDir"),$("#fcEstado"));
 
+// ---------- avisos de envíos automáticos ----------
+async function revisarAvisos(){try{const av=await api("/api/avisos");for(const a of av){const ok=a.estado!=="RECHAZADO";
+  toast(`${a.comprobante}: ${ok?"✓ aceptado por la SUNAT":"rechazado — "+a.mensaje}`,!ok)}
+  if(av.length){if(!$("#v-historial").classList.contains("oculto"))cargarHist();if(!$("#v-inicio").classList.contains("oculto"))cargarInicio()}}catch(e){}
+  setTimeout(revisarAvisos,10000)}
+revisarAvisos();
+
 // ---------- historial ----------
 async function cargarHist(){const filas=await api("/api/historial?q="+encodeURIComponent($("#buscar").value));$("#histVacio").classList.toggle("oculto",!!filas.length);
   $("#hist").innerHTML=filas.map(f=>`<tr><td>${f.fecha.split("-").reverse().join("/")}</td><td><b>${f.tipo==="01"?"Factura":"Boleta"}</b> ${f.serie}-${f.numero}${f.entorno!=="produccion"?' <span class="muted">(prueba)</span>':""}</td><td>${esc(f.cliente||"Clientes varios")}<br><span class="muted">${esc(f.doc)}</span></td><td class="num">${fmt(f.total)}</td><td><span class="badge ${f.estado}" title="${esc(f.mensaje)}">${f.estado}</span></td>
@@ -478,7 +485,7 @@ async function cargarHist(){const filas=await api("/api/historial?q="+encodeURIC
 async function eliminar(id){if(!confirm("¿Eliminar este comprobante? Solo se pueden eliminar los de prueba o los rechazados."))return;try{await post("/api/eliminar_comprobante/"+id);toast("Comprobante eliminado");cargarHist()}catch(x){toast(x.message,1)}}
 $("#buscar").oninput=()=>{clearTimeout(window._b);window._b=setTimeout(cargarHist,250)};
 $("#btnCarpeta").onclick=()=>post("/api/abrir_carpeta_principal");
-async function reenviar(id){try{const r=await post("/api/reenviar/"+id);toast(`${r.estado}: ${r.mensaje}`,r.estado!=="ACEPTADO"&&r.estado!=="OBSERVADO");cargarHist()}catch(x){toast(x.message,1)}}
+async function reenviar(id){toast("Enviando a la SUNAT…");try{const r=await post("/api/reenviar/"+id);toast(`${r.estado}: ${r.mensaje}`,r.estado!=="ACEPTADO"&&r.estado!=="OBSERVADO");cargarHist()}catch(x){toast(x.message,1)}}
 async function rehacer(id){try{await post("/api/rehacer_pdf/"+id);toast("PDF actualizado con tu diseño actual")}catch(x){toast(x.message,1)}}
 
 // ---------- clientes ----------

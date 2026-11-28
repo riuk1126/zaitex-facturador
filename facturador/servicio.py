@@ -38,6 +38,11 @@ def preparar_carpeta():
             estado TEXT, codigo TEXT, mensaje TEXT, hash TEXT,
             entorno TEXT, carpeta TEXT, nombre TEXT, datos TEXT,
             UNIQUE(tipo, serie, numero, entorno))""")
+        columnas = [f[1] for f in con.execute("PRAGMA table_info(comprobantes)")]
+        if "proximo" not in columnas:
+            con.execute("ALTER TABLE comprobantes ADD COLUMN proximo TEXT")
+        if "intentos" not in columnas:
+            con.execute("ALTER TABLE comprobantes ADD COLUMN intentos INTEGER DEFAULT 0")
         con.execute("""CREATE TABLE IF NOT EXISTS clientes (
             id INTEGER PRIMARY KEY AUTOINCREMENT, tipo_doc TEXT, num_doc TEXT,
             nombre TEXT, direccion TEXT, email TEXT, usos INTEGER DEFAULT 0,
@@ -188,26 +193,138 @@ def emitir(cfg, tipo, cliente, items, fecha=None, enviar=True, observacion=""):
     return resultado
 
 
-def enviar_a_sunat(cfg, id_):
-    with _db() as con:
-        carpeta, nombre, entorno = con.execute(
-            "SELECT carpeta, nombre, entorno FROM comprobantes WHERE id=?", (id_,)).fetchone()
-    xml = (Path(carpeta) / (nombre + ".xml")).read_bytes()
-    usuario, clave = _credenciales(dict(cfg, entorno=entorno))
-    r = sunat.enviar(entorno, cfg["ruc"], usuario, clave, nombre, xml)
-    if r.ok:
-        estado = "ACEPTADO" if r.codigo in ("0", "") else "OBSERVADO"
-    elif r.codigo == "RED" or (r.codigo.isdigit() and int(r.codigo) < 2000):
-        estado = "PENDIENTE"   # no llegó o error temporal: se puede reenviar
-    else:
-        estado = "RECHAZADO"
+AVISOS = []   # avisos para la ventana (comprobantes aceptados en segundo plano)
+
+
+def _en_proceso(mensaje):
+    m = (mensaje or "").lower()
+    return "en proceso" in m or "vuelva a intentarlo" in m or "vuelva intentarlo" in m
+
+
+def _registrado_antes(r):
+    m = (r.descripcion or "").lower()
+    return r.codigo in ("1032", "1033") or "registrado previamente" in m or "ya está informado" in m \
+        or "ya esta informado" in m
+
+
+def _guardar_resultado(id_, carpeta, nombre, r, estado, proximo=None):
     if r.cdr_zip:
         (Path(carpeta) / ("R-" + nombre + ".zip")).write_bytes(r.cdr_zip)
     mensaje = r.descripcion + ("" if not r.observaciones else " | Obs: " + "; ".join(r.observaciones))
     with _db() as con:
-        con.execute("UPDATE comprobantes SET estado=?, codigo=?, mensaje=? WHERE id=?",
-                    (estado, r.codigo, mensaje, id_))
+        con.execute("""UPDATE comprobantes SET estado=?, codigo=?, mensaje=?, proximo=?,
+                       intentos=COALESCE(intentos,0)+1 WHERE id=?""",
+                    (estado, r.codigo, mensaje, proximo, id_))
     return {"estado": estado, "codigo": r.codigo, "mensaje": mensaje}
+
+
+import threading as _th
+_ENVIANDO = set()
+_LOCK = _th.Lock()
+
+
+def enviar_a_sunat(cfg, id_, automatico=False):
+    with _LOCK:
+        if id_ in _ENVIANDO:
+            return {"estado": "PENDIENTE", "codigo": "", "mensaje": "Ya se está enviando, espera un momento."}
+        _ENVIANDO.add(id_)
+    try:
+        return _enviar_a_sunat(cfg, id_, automatico)
+    finally:
+        with _LOCK:
+            _ENVIANDO.discard(id_)
+
+
+def _enviar_a_sunat(cfg, id_, automatico=False):
+    """Envía (o reenvía) un comprobante. En producción, si la SUNAT dice que ya lo tiene
+    o que está en proceso, consulta directamente su constancia (CDR) sin esperar."""
+    with _db() as con:
+        tipo, serie, numero, carpeta, nombre, entorno, estado_previo, mensaje_previo = con.execute(
+            """SELECT tipo, serie, numero, carpeta, nombre, entorno, estado, mensaje
+               FROM comprobantes WHERE id=?""", (id_,)).fetchone()
+    usuario, clave = _credenciales(dict(cfg, entorno=entorno))
+    ahora = datetime.datetime.now()
+
+    def consultar():
+        if entorno != "produccion":
+            return None
+        c = sunat.consultar_cdr(cfg["ruc"], usuario, clave, tipo, serie, numero)
+        if c.ok is None:
+            return None if c.codigo != "NOEXISTE" else "NOEXISTE"
+        return c
+
+    # 1) Si antes quedó "en proceso", primero preguntamos por la constancia (rápido)
+    if estado_previo == "PENDIENTE" and _en_proceso(mensaje_previo):
+        c = consultar()
+        if c not in (None, "NOEXISTE"):
+            res = _guardar_resultado(id_, carpeta, nombre, c, "ACEPTADO" if c.ok and c.codigo in ("0", "")
+                                     else "OBSERVADO" if c.ok else "RECHAZADO")
+            _avisar(id_, serie, numero, res)
+            return res
+
+    xml = (Path(carpeta) / (nombre + ".xml")).read_bytes()
+    r = sunat.enviar(entorno, cfg["ruc"], usuario, clave, nombre, xml)
+    if r.ok:
+        res = _guardar_resultado(id_, carpeta, nombre, r, "ACEPTADO" if r.codigo in ("0", "") else "OBSERVADO")
+    elif _registrado_antes(r) or _en_proceso(r.descripcion):
+        c = consultar()
+        if c not in (None, "NOEXISTE"):
+            res = _guardar_resultado(id_, carpeta, nombre, c, "ACEPTADO" if c.ok and c.codigo in ("0", "")
+                                     else "OBSERVADO" if c.ok else "RECHAZADO")
+        elif _registrado_antes(r) and entorno != "produccion":
+            r.descripcion = "La SUNAT ya lo tenía registrado (prueba)."
+            res = _guardar_resultado(id_, carpeta, nombre, r, "ACEPTADO")
+        else:
+            espera = 15 if _en_proceso(r.descripcion) else 5
+            r.descripcion = (r.descripcion.rstrip(". ") + f". Se reintentará solo a las "
+                             f"{(ahora + datetime.timedelta(minutes=espera)).strftime('%H:%M')}.")
+            res = _guardar_resultado(id_, carpeta, nombre, r, "PENDIENTE",
+                                     (ahora + datetime.timedelta(minutes=espera)).isoformat(timespec="seconds"))
+    elif r.codigo == "RED" or (r.codigo.isdigit() and int(r.codigo) < 2000) or not r.codigo.isdigit():
+        r.descripcion = r.descripcion.rstrip(". ") + ". Se reintentará solo en unos minutos."
+        res = _guardar_resultado(id_, carpeta, nombre, r, "PENDIENTE",
+                                 (ahora + datetime.timedelta(minutes=3)).isoformat(timespec="seconds"))
+    else:
+        res = _guardar_resultado(id_, carpeta, nombre, r, "RECHAZADO")
+    if automatico:
+        _avisar(id_, serie, numero, res)
+    return res
+
+
+def _avisar(id_, serie, numero, res):
+    if res["estado"] in ("ACEPTADO", "OBSERVADO", "RECHAZADO"):
+        AVISOS.append({"id": id_, "comprobante": f"{serie}-{numero}", "estado": res["estado"],
+                       "mensaje": res["mensaje"]})
+
+
+def reintentar_pendientes(cfg):
+    """Revisa los comprobantes pendientes (de los últimos 3 días) y los reenvía cuando toca."""
+    limite = (datetime.date.today() - datetime.timedelta(days=3)).isoformat()
+    ahora = datetime.datetime.now().isoformat(timespec="seconds")
+    with _db() as con:
+        ids = [f[0] for f in con.execute(
+            """SELECT id FROM comprobantes WHERE estado='PENDIENTE' AND fecha >= ?
+               AND (proximo IS NULL OR proximo <= ?) ORDER BY id""", (limite, ahora))]
+    for id_ in ids:
+        try:
+            enviar_a_sunat(cfg, id_, automatico=True)
+        except Exception:
+            pass
+
+
+def iniciar_reintentos():
+    import threading
+    import time
+
+    def bucle():
+        time.sleep(20)
+        while True:
+            try:
+                reintentar_pendientes(leer_config())
+            except Exception:
+                pass
+            time.sleep(60)
+    threading.Thread(target=bucle, daemon=True).start()
 
 
 def historial(entorno=None, texto=""):

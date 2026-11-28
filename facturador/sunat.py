@@ -91,3 +91,42 @@ def enviar(entorno, ruc, usuario_sol, clave_sol, nombre, xml_bytes, timeout=60):
         n = -1
     ok = n == 0 or n >= 4000
     return RespuestaSunat(ok, codigo, desc, cdr_zip, notas)
+
+
+# ---------------- Consulta de constancia (CDR) ----------------
+CONSULTA_CDR = "https://e-factura.sunat.gob.pe/ol-it-wsconscpegem/billConsultService"
+
+
+def consultar_cdr(ruc, usuario_sol, clave_sol, tipo, serie, numero, timeout=40):
+    """Pregunta a la SUNAT (solo producción) si el comprobante ya tiene constancia.
+    Devuelve RespuestaSunat; ok=None si no se pudo saber."""
+    sobre = f"""<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ser="http://service.sunat.gob.pe" xmlns:wsse="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd">
+<soapenv:Header><wsse:Security><wsse:UsernameToken>
+<wsse:Username>{escape(ruc + usuario_sol)}</wsse:Username><wsse:Password>{escape(clave_sol)}</wsse:Password>
+</wsse:UsernameToken></wsse:Security></soapenv:Header>
+<soapenv:Body><ser:getStatusCdr><rucComprobante>{ruc}</rucComprobante><tipoComprobante>{tipo}</tipoComprobante>
+<serieComprobante>{serie}</serieComprobante><numeroComprobante>{int(numero)}</numeroComprobante></ser:getStatusCdr></soapenv:Body>
+</soapenv:Envelope>"""
+    try:
+        r = requests.post(CONSULTA_CDR, data=sobre.encode("utf-8"), timeout=timeout,
+                          headers={"Content-Type": "text/xml; charset=utf-8", "SOAPAction": "urn:getStatusCdr"})
+        resp = etree.fromstring(r.content)
+    except Exception as e:
+        return RespuestaSunat(None, "RED", f"No se pudo consultar a la SUNAT: {e}")
+    fault = resp.find(".//{http://schemas.xmlsoap.org/soap/envelope/}Fault")
+    if fault is not None:
+        return RespuestaSunat(None, "CONSULTA", fault.findtext("faultstring") or "")
+    contenido = resp.findtext(".//content")
+    codigo_estado = resp.findtext(".//statusCode") or ""
+    mensaje = resp.findtext(".//statusMessage") or ""
+    if contenido:
+        cdr_zip = base64.b64decode(contenido)
+        codigo, desc, notas = leer_cdr(cdr_zip)
+        try:
+            n = int(codigo)
+        except ValueError:
+            n = -1
+        return RespuestaSunat(n == 0 or n >= 4000, codigo, desc, cdr_zip, notas)
+    # 0011: el comprobante no existe en la SUNAT -> hay que enviarlo
+    return RespuestaSunat(None, "NOEXISTE" if codigo_estado == "0011" else codigo_estado, mensaje)

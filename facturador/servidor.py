@@ -94,6 +94,10 @@ class Manejador(BaseHTTPRequestHandler):
                 if not (logo and os.path.exists(logo)):
                     logo = pdf.LOGO_DEFECTO
                 return self._archivo(logo)
+            if p == "/api/avisos":
+                avisos = list(servicio.AVISOS)
+                servicio.AVISOS.clear()
+                return self._json(avisos)
             if p == "/api/actualizacion":
                 return self._json(actualizador.estado)
             if p == "/api/consulta":
@@ -286,8 +290,10 @@ class Manejador(BaseHTTPRequestHandler):
             return self._json({"error": f"Ocurrió un problema: {e}"}, 500)
 
 
-def iniciar(puerto=0):
+def iniciar(puerto=0, reintentos=True):
     servicio.preparar_carpeta()
+    if reintentos:
+        servicio.iniciar_reintentos()
     srv = ThreadingHTTPServer(("127.0.0.1", puerto), Manejador)
     hilo = threading.Thread(target=srv.serve_forever, daemon=True)
     hilo.start()
