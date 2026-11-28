@@ -338,9 +338,15 @@ def _enviar_a_sunat(cfg, id_, automatico=False):
                              f"{(ahora + datetime.timedelta(minutes=espera)).strftime('%H:%M')}.")
             res = _guardar_resultado(id_, carpeta, nombre, r, "PENDIENTE",
                                      (ahora + datetime.timedelta(minutes=espera)).isoformat(timespec="seconds"))
+    elif r.codigo == "0111" or "perfil" in (r.descripcion or "").lower():
+        # Permiso del usuario secundario aún no activo (la SUNAT puede tardar hasta 24 h): reintento cada hora
+        prox = ahora + datetime.timedelta(minutes=60)
+        r.descripcion = ("El usuario secundario aún no tiene activo el permiso de envío (si es nuevo, la SUNAT "
+                         f"puede tardar hasta 24 horas). Se reintentará solo a las {prox.strftime('%H:%M')}.")
+        res = _guardar_resultado(id_, carpeta, nombre, r, "PENDIENTE", prox.isoformat(timespec="seconds"))
     elif _error_de_acceso(r):
-        # usuario/clave/permiso: no reintentar solo (la SUNAT podría bloquear el usuario)
-        r.descripcion = (r.descripcion.rstrip(". ") + ". Revisa tu usuario secundario SOL y sus permisos "
+        # usuario o clave incorrectos: no reintentar solo (la SUNAT podría bloquear el usuario)
+        r.descripcion = (r.descripcion.rstrip(". ") + ". Revisa tu usuario secundario SOL y su clave "
                          "(Conexión SUNAT). Luego pulsa Reenviar.")
         res = _guardar_resultado(id_, carpeta, nombre, r, "PENDIENTE", "9999-12-31T00:00:00")
     elif r.codigo == "RED" or (r.codigo.isdigit() and int(r.codigo) < 2000) or not r.codigo.isdigit():
