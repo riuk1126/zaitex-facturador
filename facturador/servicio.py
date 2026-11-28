@@ -246,6 +246,19 @@ def _en_proceso(mensaje):
     return "en proceso" in m or "vuelva a intentarlo" in m or "vuelva intentarlo" in m
 
 
+def _error_de_acceso(r):
+    m = (r.descripcion or "").lower()
+    return (r.codigo.isdigit() and 100 <= int(r.codigo) <= 119) or "perfil" in m \
+        or "usuario" in m and ("incorrect" in m or "no existe" in m or "suspendido" in m) \
+        or "contraseña" in m or "clave" in m and "incorrect" in m
+
+
+def reactivar_pendientes():
+    """Tras corregir usuario o clave, los pendientes bloqueados vuelven a la cola."""
+    with _db() as con:
+        con.execute("UPDATE comprobantes SET proximo=NULL WHERE estado='PENDIENTE' AND proximo LIKE '9999%'")
+
+
 def _registrado_antes(r):
     m = (r.descripcion or "").lower()
     return r.codigo in ("1032", "1033") or "registrado previamente" in m or "ya está informado" in m \
@@ -325,6 +338,11 @@ def _enviar_a_sunat(cfg, id_, automatico=False):
                              f"{(ahora + datetime.timedelta(minutes=espera)).strftime('%H:%M')}.")
             res = _guardar_resultado(id_, carpeta, nombre, r, "PENDIENTE",
                                      (ahora + datetime.timedelta(minutes=espera)).isoformat(timespec="seconds"))
+    elif _error_de_acceso(r):
+        # usuario/clave/permiso: no reintentar solo (la SUNAT podría bloquear el usuario)
+        r.descripcion = (r.descripcion.rstrip(". ") + ". Revisa tu usuario secundario SOL y sus permisos "
+                         "(Conexión SUNAT). Luego pulsa Reenviar.")
+        res = _guardar_resultado(id_, carpeta, nombre, r, "PENDIENTE", "9999-12-31T00:00:00")
     elif r.codigo == "RED" or (r.codigo.isdigit() and int(r.codigo) < 2000) or not r.codigo.isdigit():
         r.descripcion = r.descripcion.rstrip(". ") + ". Se reintentará solo en unos minutos."
         res = _guardar_resultado(id_, carpeta, nombre, r, "PENDIENTE",

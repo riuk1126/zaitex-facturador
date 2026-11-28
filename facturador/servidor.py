@@ -158,6 +158,8 @@ class Manejador(BaseHTTPRequestHandler):
                 cfg["serie_factura"] = cfg["serie_factura"].upper()
                 cfg["serie_boleta"] = cfg["serie_boleta"].upper()
                 servicio.guardar_config(cfg)
+                if any(k in nuevo for k in ("usuario_sol", "clave_sol", "entorno")):
+                    servicio.reactivar_pendientes()
                 return self._json({"ok": True})
 
             if p == "/api/subir":
