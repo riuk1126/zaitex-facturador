@@ -116,6 +116,11 @@ def emitir(cfg, tipo, cliente, items, fecha=None, enviar=True):
         raise ValueError("Falta completar en Configuración: " + ", ".join(faltan) + ".")
     if not items:
         raise ValueError("Agrega al menos un producto o servicio.")
+    for it in items:
+        if float(it.get("cantidad") or 0) <= 0:
+            raise ValueError(f"La cantidad de «{it['descripcion']}» debe ser mayor a 0.")
+        if float(it.get("precio") or 0) <= 0:
+            raise ValueError(f"Escribe el precio de «{it['descripcion']}» (debe ser mayor a 0).")
     calc = montos.calcular(items)
     error = validar_cliente(tipo, cliente, calc["total"])
     if error:

@@ -36,6 +36,13 @@ def _fmt(x):
     return f"{x:.2f}"
 
 
+def _num(x):
+    """Número decimal sin notación científica (máx. 10 decimales, mín. 2)."""
+    t = f"{x:.10f}".rstrip("0")
+    entero, _, dec = t.partition(".")
+    return f"{entero}.{dec.ljust(2, '0')}"
+
+
 def _tax_scheme(parent, afe):
     from .montos import AFECTACIONES
     a = AFECTACIONES[afe]
@@ -138,7 +145,7 @@ def construir_xml(emisor, comp, calc, leyenda):
     for ln in calc["lineas"]:
         il = _cac(root, "InvoiceLine")
         _cbc(il, "ID", ln["n"])
-        _cbc(il, "InvoicedQuantity", f"{ln['cantidad']}", unitCode=ln["unidad"])
+        _cbc(il, "InvoicedQuantity", _num(ln["cantidad"]), unitCode=ln["unidad"])
         _cbc(il, "LineExtensionAmount", _fmt(ln["valor_venta"]), currencyID=mon)
         pr = _cac(il, "PricingReference")
         acp_ = _cac(pr, "AlternativeConditionPrice")
@@ -158,5 +165,5 @@ def construir_xml(emisor, comp, calc, leyenda):
         sii = _cac(item, "SellersItemIdentification")
         _cbc(sii, "ID", ln["codigo"])
         price = _cac(il, "Price")
-        _cbc(price, "PriceAmount", f"{ln['valor_unit']}", currencyID=mon)
+        _cbc(price, "PriceAmount", _num(ln["valor_unit"]), currencyID=mon)
     return root
