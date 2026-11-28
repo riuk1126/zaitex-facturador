@@ -94,6 +94,9 @@ class Manejador(BaseHTTPRequestHandler):
                 if not (logo and os.path.exists(logo)):
                     logo = pdf.LOGO_DEFECTO
                 return self._archivo(logo)
+            if p == "/api/proximo":
+                cfg = servicio.leer_config()
+                return self._json({t: servicio.proximo(cfg, t) for t in ("01", "03")})
             if p == "/api/avisos":
                 avisos = list(servicio.AVISOS)
                 servicio.AVISOS.clear()
@@ -183,6 +186,24 @@ class Manejador(BaseHTTPRequestHandler):
                 servicio.guardar_config(cfg)
                 return self._json({"ok": True})
 
+            if p == "/api/numeracion":
+                d = json.loads(self._cuerpo())
+                cfg = servicio.leer_config()
+                for tipo, campo in (("03", "ultimo_boleta"), ("01", "ultimo_factura")):
+                    if str(d.get(campo, "")).strip() == "":
+                        continue
+                    serie = cfg["serie_factura"] if tipo == "01" else cfg["serie_boleta"]
+                    nuevo = int(d[campo])
+                    actual = servicio.ultimo_local(tipo, serie, cfg["entorno"])
+                    if nuevo < actual:
+                        return self._json({"error": f"En {serie} ya vas en el {actual}: no se puede bajar la numeración."}, 400)
+                    servicio.fijar_ultimo(tipo, serie, cfg["entorno"], nuevo)
+                return self._json({t: servicio.proximo(cfg, t) for t in ("01", "03")})
+            if p == "/api/verificar_numeracion":
+                cfg = servicio.leer_config()
+                for t in ("01", "03"):
+                    servicio.verificar_numeracion(cfg, t, forzar=True)
+                return self._json({t: servicio.proximo(cfg, t) for t in ("01", "03")})
             if p == "/api/buscar_actualizacion":
                 actualizador.buscar_ahora()
                 return self._json(actualizador.estado)

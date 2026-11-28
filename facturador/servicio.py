@@ -47,6 +47,8 @@ def preparar_carpeta():
             id INTEGER PRIMARY KEY AUTOINCREMENT, tipo_doc TEXT, num_doc TEXT,
             nombre TEXT, direccion TEXT, email TEXT, usos INTEGER DEFAULT 0,
             UNIQUE(tipo_doc, num_doc))""")
+        con.execute("""CREATE TABLE IF NOT EXISTS numeracion (
+            tipo TEXT, serie TEXT, entorno TEXT, ultimo INTEGER, PRIMARY KEY(tipo, serie, entorno))""")
         con.execute("""CREATE TABLE IF NOT EXISTS consultas (
             tipo_doc TEXT, num_doc TEXT, nombre TEXT, direccion TEXT, estado TEXT,
             condicion TEXT, fecha TEXT, PRIMARY KEY(tipo_doc, num_doc))""")
@@ -98,11 +100,54 @@ def validar_config(cfg):
     return faltan
 
 
-def siguiente_numero(tipo, serie, entorno):
+def ultimo_local(tipo, serie, entorno):
     with _db() as con:
-        r = con.execute("SELECT MAX(numero) FROM comprobantes WHERE tipo=? AND serie=? AND entorno=?",
+        a = con.execute("SELECT MAX(numero) FROM comprobantes WHERE tipo=? AND serie=? AND entorno=?",
+                        (tipo, serie, entorno)).fetchone()[0] or 0
+        b = con.execute("SELECT ultimo FROM numeracion WHERE tipo=? AND serie=? AND entorno=?",
                         (tipo, serie, entorno)).fetchone()
-    return (r[0] or 0) + 1
+    return max(a, b[0] if b else 0)
+
+
+def fijar_ultimo(tipo, serie, entorno, ultimo):
+    with _db() as con:
+        con.execute("INSERT OR REPLACE INTO numeracion (tipo, serie, entorno, ultimo) VALUES (?,?,?,?)",
+                    (tipo, serie, entorno, int(ultimo)))
+
+
+def siguiente_numero(tipo, serie, entorno):
+    return ultimo_local(tipo, serie, entorno) + 1
+
+
+_VERIFICADAS = set()
+
+
+def verificar_numeracion(cfg, tipo, forzar=False):
+    """En producción pregunta a la SUNAT si el siguiente número ya fue usado
+    (por ejemplo, desde otra computadora) y avanza hasta encontrar el libre."""
+    serie = cfg["serie_factura"] if tipo == "01" else cfg["serie_boleta"]
+    clave_v = (tipo, serie, cfg["ruc"])
+    if cfg.get("entorno") != "produccion" or (clave_v in _VERIFICADAS and not forzar):
+        return siguiente_numero(tipo, serie, cfg.get("entorno"))
+    usuario, clave = _credenciales(cfg)
+    if not (usuario and clave):
+        return siguiente_numero(tipo, serie, cfg["entorno"])
+    candidato = siguiente_numero(tipo, serie, cfg["entorno"])
+    for _ in range(50):
+        r = sunat.consultar_cdr(cfg["ruc"], usuario, clave, tipo, serie, candidato, timeout=12)
+        existe = r.ok is not None or r.codigo in ("0001", "0002", "0003", "0004")
+        if not existe:
+            break
+        fijar_ultimo(tipo, serie, cfg["entorno"], candidato)
+        candidato += 1
+    _VERIFICADAS.add(clave_v)
+    return candidato
+
+
+def proximo(cfg, tipo):
+    serie = cfg["serie_factura"] if tipo == "01" else cfg["serie_boleta"]
+    n = siguiente_numero(tipo, serie, cfg["entorno"])
+    return {"serie": serie, "numero": n, "texto": f"{serie}-{n:08d}"}
 
 
 def validar_cliente(tipo, cli, total):
@@ -145,7 +190,7 @@ def emitir(cfg, tipo, cliente, items, fecha=None, enviar=True, observacion=""):
 
     ahora = datetime.datetime.now()
     serie = cfg["serie_factura"] if tipo == "01" else cfg["serie_boleta"]
-    numero = siguiente_numero(tipo, serie, cfg["entorno"])
+    numero = verificar_numeracion(cfg, tipo)
     comp = {"tipo": tipo, "serie": serie, "numero": numero,
             "fecha": fecha or ahora.strftime("%Y-%m-%d"), "hora": ahora.strftime("%H:%M:%S"),
             "moneda": "PEN", "cliente": cliente, "observacion": (observacion or "").strip()[:200]}
@@ -318,6 +363,12 @@ def iniciar_reintentos():
 
     def bucle():
         time.sleep(20)
+        try:   # al abrir: confirmar con la SUNAT la numeración (solo producción)
+            cfg = leer_config()
+            for t in ("03", "01"):
+                verificar_numeracion(cfg, t)
+        except Exception:
+            pass
         while True:
             try:
                 reintentar_pendientes(leer_config())

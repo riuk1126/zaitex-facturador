@@ -287,6 +287,15 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid v
           <div><label>Serie de boletas</label><input id="serie_boleta" maxlength="4"></div>
           <div><label>Serie de facturas</label><input id="serie_factura" maxlength="4"></div>
         </div>
+        <div style="margin-top:14px;padding:12px 14px;background:var(--s);border-radius:10px">
+          <b style="font-size:13px">Numeración</b>
+          <p class="muted" style="margin:4px 0 10px">El programa sigue la numeración solo. En Producción, además, verifica con la SUNAT que el número no se haya usado (por ejemplo, desde otra computadora). Cambia el último número solo si reinstalaste el programa o emitiste desde otro equipo.</p>
+          <div class="grid">
+            <div><label>Último número usado en boletas</label><input id="ultimo_boleta" type="number" min="0"><small class="muted" id="proxB"></small></div>
+            <div><label>Último número usado en facturas</label><input id="ultimo_factura" type="number" min="0"><small class="muted" id="proxF"></small></div>
+          </div>
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="guardarNum">Guardar numeración</button><button class="btn sm" id="verificarNum">Verificar con la SUNAT</button></div>
+        </div>
       </div>
       <button class="btn p" id="guardarMarca">Guardar cambios</button>
     </div>
@@ -364,7 +373,7 @@ const post=(u,d)=>api(u,{method:"POST",headers:{"Content-Type":"application/json
 const TIT={inicio:["Inicio",""],emitir:["Nuevo comprobante","Elige el cliente y los cursos. El PDF sale con tu marca."],historial:["Historial","Todos tus comprobantes y su estado en la SUNAT."],clientes:["Clientes","Tus alumnos y empresas guardados."],productos:["Cursos y productos","Tu catálogo para emitir más rápido."],marca:["Mi marca","Así se verán tus boletas y facturas."],sunat:["Conexión SUNAT","Firma y envío directo a la SUNAT."]};
 function ir(v){$$("nav button").forEach(x=>x.classList.toggle("act",x.dataset.v===v));$$("main>section").forEach(s=>s.classList.toggle("oculto",s.id!=="v-"+v));
   $("#titulo").textContent=TIT[v][0];$("#subtitulo").textContent=v==="inicio"?saludo():TIT[v][1];$("#btnNuevo").classList.toggle("oculto",v==="emitir");
-  ({inicio:cargarInicio,historial:cargarHist,clientes:cargarClientes,productos:cargarProductos,marca:()=>vistaPrevia(true),emitir:cargarChips})[v]?.()}
+  ({inicio:cargarInicio,historial:cargarHist,clientes:cargarClientes,productos:cargarProductos,marca:()=>{vistaPrevia(true);cargarNumeracion()},emitir:()=>{cargarChips();cargarProximo()}})[v]?.()}
 $$("nav button").forEach(b=>b.onclick=()=>ir(b.dataset.v));
 $("#btnNuevo").onclick=()=>ir("emitir");
 function nuevo(t){ir("emitir");$(`.seg button[data-t='${t}']`).click()}
@@ -405,6 +414,14 @@ async function vistaPrevia(enMarca){try{
   const b=await post("/api/vista_previa",d);const u=URL.createObjectURL(b);if(enMarca)$("#prevFrame").src=u+"#toolbar=0&view=FitH";else window.open(u)}catch(x){toast(x.message,1)}}
 let _pv;$$("#v-marca input").forEach(i=>i.addEventListener("change",()=>{clearTimeout(_pv);_pv=setTimeout(()=>vistaPrevia(true),300)}));
 
+// ---------- numeración ----------
+function pintarNum(p){PROX=p;$("#ultimo_boleta").value=p["03"].numero-1;$("#ultimo_factura").value=p["01"].numero-1;
+  $("#proxB").textContent="Próxima: "+p["03"].texto;$("#proxF").textContent="Próxima: "+p["01"].texto;resTipo()}
+async function cargarNumeracion(){try{pintarNum(await api("/api/proximo"))}catch(e){}}
+$("#guardarNum").onclick=async()=>{try{pintarNum(await post("/api/numeracion",{ultimo_boleta:$("#ultimo_boleta").value,ultimo_factura:$("#ultimo_factura").value}));toast("Numeración guardada")}catch(x){toast(x.message,1)}};
+$("#verificarNum").onclick=async()=>{if(CFG.entorno!=="produccion")return toast("La verificación con la SUNAT funciona en modo Producción.",1);
+  const b=$("#verificarNum");b.disabled=true;b.textContent="Verificando…";try{pintarNum(await post("/api/verificar_numeracion"));toast("Numeración verificada con la SUNAT")}catch(x){toast(x.message,1)}finally{b.disabled=false;b.textContent="Verificar con la SUNAT"}};
+
 // ---------- inicio ----------
 async function cargarInicio(){const r=await api("/api/resumen");$("#kMes").textContent=fmt(r.mes);$("#kHoy").textContent=fmt(r.hoy);$("#kN").textContent=r.n_mes;$("#kPend").textContent=r.pendientes;
   const max=Math.max(...r.dias.map(d=>d.total),1);
@@ -413,7 +430,9 @@ async function cargarInicio(){const r=await api("/api/resumen");$("#kMes").textC
   $("#ultimos").innerHTML=h.length?h.map(f=>`<div><span><b>${f.serie}-${f.numero}</b><br><span class="muted">${esc(f.cliente||"Clientes varios")}</span></span><span style="text-align:right">${fmt(f.total)}<br><span class="badge ${f.estado}">${f.estado}</span></span></div>`).join(""):`<div class="vacio">Aquí verás tus últimos comprobantes.</div>`}
 
 // ---------- emitir ----------
-function resTipo(){$("#resTipo").textContent=`${tipo==="01"?"Factura":"Boleta"} · Serie ${tipo==="01"?CFG.serie_factura:CFG.serie_boleta}`}
+let PROX={};
+async function cargarProximo(){try{PROX=await api("/api/proximo")}catch(e){}resTipo()}
+function resTipo(){const p=PROX[tipo];$("#resTipo").textContent=`${tipo==="01"?"Factura":"Boleta"} · ${p?"N.º "+p.texto:"Serie "+(tipo==="01"?CFG.serie_factura:CFG.serie_boleta)}`}
 $$(".seg button").forEach(b=>b.onclick=()=>{tipo=b.dataset.t;$$(".seg button").forEach(x=>x.classList.toggle("act",x===b));
   if(tipo==="01")$("#cTipo").value="6";else if($("#cTipo").value==="6")$("#cTipo").value="1";ajustarCliente();resTipo()});
 function ajustarCliente(){const t=$("#cTipo").value;$("#lblNombre").textContent=t==="6"?"Razón social":"Nombre completo";$("#cNum").placeholder={"6":"20123456789","1":"45678912"}[t]||"";$("#cNum").disabled=t==="-";if(t==="-")$("#cNum").value="";$$("#cTipo option").forEach(o=>o.disabled=tipo==="01"&&o.value!=="6")}
@@ -450,7 +469,7 @@ function mostrarResultado(r){const ok=r.estado==="ACEPTADO"||r.estado==="OBSERVA
   $("#mTexto").textContent=(r.codigo&&r.codigo!=="0"?`[${r.codigo}] `:"")+r.mensaje+(pend?" Puedes reenviarlo desde el Historial (tienes hasta 3 días).":"");
   $("#modal").classList.add("show")}
 $("#mPdf").onclick=()=>window.open(`/api/archivo/${ultimoId}/pdf`);
-$("#mCerrar").onclick=()=>{$("#modal").classList.remove("show");$("#items").innerHTML="";fila();["cNum","cNombre","cDir","cObs"].forEach(i=>$("#"+i).value="");$("#cEstado").textContent="";cargarChips()};
+$("#mCerrar").onclick=()=>{$("#modal").classList.remove("show");cargarProximo();$("#items").innerHTML="";fila();["cNum","cNombre","cDir","cObs"].forEach(i=>$("#"+i).value="");$("#cEstado").textContent="";cargarChips()};
 
 // ---------- búsqueda automática por RUC / DNI ----------
 function buscadorDoc(numEl,tipoEl,nombreEl,dirEl,estadoEl,alCambiarTipo){let t,ultimo="";
