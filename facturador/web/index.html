@@ -23,6 +23,8 @@ nav button.act{background:var(--p);color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.
 nav button.act::before{content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:4px;border-radius:0 4px 4px 0;background:var(--a)}
 nav svg{width:19px;height:19px;flex:none}
 nav .sep{height:1px;background:rgba(255,255,255,.1);margin:10px 6px}
+.act-box{margin-top:auto;margin-bottom:10px;background:rgba(255,255,255,.1);border-radius:10px;padding:12px;font-size:12px;display:flex;flex-direction:column;gap:6px;position:relative;z-index:1}
+.act-box span{opacity:.8}.act-box+.entorno{margin-top:0}
 .entorno{margin-top:auto;font-size:12px;padding:11px 12px;border-radius:10px;display:flex;gap:8px;align-items:center;position:relative;z-index:1}
 .entorno i{width:8px;height:8px;border-radius:50%;flex:none}
 .entorno.beta{background:rgba(245,158,11,.16);color:#fcd34d}.entorno.beta i{background:#f59e0b}
@@ -138,6 +140,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid v
     <button data-v="marca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1 3.7A1.6 1.6 0 0 1 12 22z"/></svg>Mi marca</button>
     <button data-v="sunat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Conexión SUNAT</button>
   </nav>
+  <div id="actBox" class="act-box oculto"><b id="actTit">Nueva versión</b><span id="actTxt"></span><button class="btn sm a" id="actBtn">Actualizar ahora</button></div>
   <div id="entornoTag" class="entorno beta"><i></i><span>Modo de pruebas</span></div>
 </aside>
 
@@ -459,6 +462,14 @@ $("#guardarProd").onclick=async()=>{const d={id:$("#fpId").value||null,descripci
   if(!d.descripcion||!(d.precio>=0))return toast("Completa descripción y precio.",1);await post("/api/productos",d);["fpId","fpDesc","fpPrecio"].forEach(i=>$("#"+i).value="");$("#prodFormT").textContent="Agregar curso";cargarProductos();toast("Curso guardado")};
 
 document.body.insertAdjacentHTML("beforeend",'<datalist id="dlProd"></datalist>');
+// ---------- actualizaciones ----------
+async function revisarAct(){try{const a=await api("/api/actualizacion");const box=$("#actBox");
+  if(a.estado==="descargando"){box.classList.remove("oculto");$("#actTit").textContent=`Versión ${a.nueva}`;$("#actTxt").textContent="Descargando actualización…";$("#actBtn").classList.add("oculto")}
+  else if(a.estado==="lista"){box.classList.remove("oculto");$("#actTit").textContent=`Versión ${a.nueva} lista`;$("#actTxt").textContent="Se instalará sola al cerrar el programa.";$("#actBtn").classList.remove("oculto");return}
+  if(["sin_revisar","revisando","descargando"].includes(a.estado))setTimeout(revisarAct,4000)}catch(e){}}
+$("#actBtn").onclick=async()=>{try{await post("/api/actualizar_ahora");$("#actTxt").textContent="Instalando… el programa se volverá a abrir.";$("#actBtn").classList.add("oculto")}catch(x){toast(x.message,1)}};
+revisarAct();
+
 cargarConfig().then(()=>{fila();ajustarCliente();ir("inicio");cargarProductos()});
 </script>
 </body>

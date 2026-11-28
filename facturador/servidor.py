@@ -10,7 +10,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import firma, marca, montos, pdf, servicio
+from . import actualizador, firma, marca, montos, pdf, servicio
+
+ventana = None  # proceso de la ventana del programa (lo asigna el lanzador)
 
 WEB = Path(__file__).parent / "web"
 
@@ -86,6 +88,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json(cfg)
             if p == "/api/logo":
                 return self._archivo(servicio.leer_config()["logo"])
+            if p == "/api/actualizacion":
+                return self._json(actualizador.estado)
             if p == "/api/resumen":
                 return self._json(servicio.resumen(servicio.leer_config()["entorno"]))
             if p == "/api/clientes":
@@ -164,6 +168,19 @@ class Manejador(BaseHTTPRequestHandler):
                 servicio.guardar_config(cfg)
                 return self._json({"ok": True})
 
+            if p == "/api/actualizar_ahora":
+                if not actualizador.aplicar():
+                    return self._json({"error": "La actualización aún no está lista."}, 400)
+                self._json({"ok": True})
+                def cerrar():
+                    import time
+                    time.sleep(1)
+                    if ventana and ventana.poll() is None:
+                        ventana.terminate()
+                    else:
+                        os._exit(0)
+                threading.Thread(target=cerrar, daemon=True).start()
+                return
             if p == "/api/colores_del_logo":
                 cfg = servicio.leer_config()
                 colores = marca.colores_del_logo(cfg["logo"]) if cfg.get("logo") else None

@@ -12,7 +12,7 @@ import webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from facturador import servicio, servidor  # noqa: E402
+from facturador import actualizador, servicio, servidor  # noqa: E402
 
 
 def buscar_navegador():
@@ -59,6 +59,7 @@ def main():
     if "--autoprueba" in sys.argv:
         return autoprueba()
     srv = servidor.iniciar()
+    actualizador.iniciar_en_segundo_plano()
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     nav = buscar_navegador()
     print("Zaitex Facturador abierto en", url)
@@ -67,8 +68,10 @@ def main():
         proc = subprocess.Popen([nav, f"--app={url}", f"--user-data-dir={perfil}",
                                  "--window-size=1280,860", "--no-first-run",
                                  "--no-default-browser-check"])
+        servidor.ventana = proc
         proc.wait()          # al cerrar la ventana, se cierra el programa
         time.sleep(0.5)
+        actualizador.aplicar()   # si se descargó una versión nueva, se instala ahora
     else:
         webbrowser.open(url)
         print("Para salir, cierra esta ventana.")
