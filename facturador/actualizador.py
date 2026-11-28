@@ -79,6 +79,15 @@ def revisar_y_descargar():
             estado.update(estado="error", error=str(e))
 
 
+def buscar_ahora():
+    """Revisión manual (botón «Buscar actualizaciones»)."""
+    if estado["estado"] in ("descargando", "instalando", "revisando"):
+        return
+    if estado["estado"] != "lista":
+        estado["estado"] = "revisando"
+        threading.Thread(target=revisar_y_descargar, daemon=True).start()
+
+
 def iniciar_en_segundo_plano():
     def bucle():
         import time

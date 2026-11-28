@@ -170,6 +170,9 @@ class Manejador(BaseHTTPRequestHandler):
                 servicio.guardar_config(cfg)
                 return self._json({"ok": True})
 
+            if p == "/api/buscar_actualizacion":
+                actualizador.buscar_ahora()
+                return self._json(actualizador.estado)
             if p == "/api/actualizar_ahora":
                 if not actualizador.aplicar():
                     return self._json({"error": "La actualización aún no está lista."}, 400)

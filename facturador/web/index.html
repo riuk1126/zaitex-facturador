@@ -25,7 +25,12 @@ nav button.act::before{content:"";position:absolute;left:-14px;top:9px;bottom:9p
 nav svg{width:19px;height:19px;flex:none}
 nav .sep{height:1px;background:rgba(255,255,255,.1);margin:10px 6px}
 .act-box{margin-top:auto;margin-bottom:10px;background:rgba(255,255,255,.1);border-radius:10px;padding:12px;font-size:12px;display:flex;flex-direction:column;gap:6px;position:relative;z-index:1}
-.act-box span{opacity:.8}.act-box:not(.oculto)+.entorno{margin-top:0}
+.act-box span{opacity:.8}.act-box:not(.oculto)+.buscar-act,.buscar-act+.entorno{margin-top:0}
+.buscar-act{all:unset;cursor:pointer;display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:10px;color:rgba(255,255,255,.8);font-size:12.5px;margin-bottom:8px;position:relative;z-index:1}
+.buscar-act:hover{background:rgba(255,255,255,.08);color:#fff}
+.buscar-act svg{width:17px;height:17px;flex:none}.buscar-act small{display:block;opacity:.6;font-size:11px}
+.buscar-act.girando svg{animation:gira 1s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
+#actBox.oculto+.buscar-act{margin-top:auto}
 .entorno{margin-top:auto;font-size:12px;padding:11px 12px;border-radius:10px;display:flex;gap:8px;align-items:center;position:relative;z-index:1}
 .entorno i{width:8px;height:8px;border-radius:50%;flex:none}
 .entorno.beta{background:rgba(245,158,11,.16);color:#fcd34d}.entorno.beta i{background:#f59e0b}
@@ -142,6 +147,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid v
     <button data-v="sunat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Conexión SUNAT</button>
   </nav>
   <div id="actBox" class="act-box oculto"><b id="actTit">Nueva versión</b><span id="actTxt"></span><button class="btn sm a" id="actBtn">Actualizar ahora</button></div>
+  <button id="btnBuscarAct" class="buscar-act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span>Buscar actualizaciones<small id="verActual"></small></span></button>
   <div id="entornoTag" class="entorno beta"><i></i><span>Modo de pruebas</span></div>
 </aside>
 
@@ -480,6 +486,16 @@ async function revisarAct(){let espera=20000;try{const a=await api("/api/actuali
 async function actualizarYa(v){$("#overlayAct").classList.add("show");$("#overlayVer").textContent=v||"";try{await post("/api/actualizar_ahora")}catch(x){$("#overlayAct").classList.remove("show");toast(x.message,1)}}
 $("#actBtn").onclick=()=>actualizarYa($("#actTit").textContent.replace(/[^0-9.]/g,""));
 revisarAct();
+let buscandoManual=false;
+$("#btnBuscarAct").onclick=async()=>{if(buscandoManual)return;buscandoManual=true;const b=$("#btnBuscarAct");b.classList.add("girando");
+  try{await post("/api/buscar_actualizacion");for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,1500));const a=await api("/api/actualizacion");
+    if(a.estado==="al_dia"){toast(`Ya tienes la última versión (${a.actual})`);break}
+    if(a.estado==="desarrollo"){toast("Versión de desarrollo: no se actualiza");break}
+    if(a.estado==="error"){toast("No se pudo revisar. Revisa tu conexión a internet.",1);break}
+    if(a.estado==="lista"){actualizarYa(a.nueva);break}
+    if(a.estado==="descargando"){$("#actBox").classList.remove("oculto");$("#actTit").textContent=`Versión ${a.nueva}`;$("#actTxt").textContent="Descargando actualización…";$("#actBtn").classList.add("oculto")}}}
+  catch(x){toast(x.message,1)}finally{b.classList.remove("girando");buscandoManual=false}};
+api("/api/actualizacion").then(a=>$("#verActual").textContent="Versión "+a.actual).catch(()=>{});
 
 cargarConfig().then(()=>{fila();ajustarCliente();ir("inicio");cargarProductos()});
 </script>
