@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Zaitex Facturador</title>
+<link rel="icon" type="image/png" href="/api/icono">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{--p:#1962EC;--a:#DC9A00;--s:#EEF3FE;--o:#181935;--txt:#1b1f2a;--mut:#6b7280;--bd:#e7e7ef;--bg:#f6f6fa;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--r:14px}
@@ -12,8 +13,8 @@ body{margin:0;font-family:"Segoe UI Variable","Segoe UI",system-ui,-apple-system
 aside{width:236px;background:var(--o);color:#fff;display:flex;flex-direction:column;padding:22px 14px;position:relative;overflow:hidden}
 aside::after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.05);bottom:-90px;right:-120px;pointer-events:none}
 .marca{display:flex;align-items:center;gap:12px;padding:0 6px 26px}
-.chip{width:48px;height:48px;border-radius:13px;background:#fff;display:grid;place-items:center;overflow:hidden;flex:none}
-.chip img{max-width:40px;max-height:40px;object-fit:contain}
+.chip{width:48px;height:48px;border-radius:13px;background:transparent;display:grid;place-items:center;overflow:hidden;flex:none}
+.chip img{width:48px;height:48px;object-fit:contain}
 .chip span{color:var(--p);font-weight:800;font-size:22px}
 .marca b{display:block;font-size:16px;letter-spacing:.02em}.marca small{opacity:.65;font-size:12px}
 nav{display:flex;flex-direction:column;gap:3px}
@@ -129,7 +130,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid v
 </head>
 <body>
 <aside>
-  <div class="marca"><div class="chip" id="chip"><span>Z</span></div><div><b id="marcaNombre">ZAITEX</b><small>Facturador</small></div></div>
+  <div class="marca"><div class="chip" id="chip"><img src="/api/icono" alt="Zaitex"></div><div><b id="marcaNombre">ZAITEX</b><small>Facturador</small></div></div>
   <nav>
     <button data-v="inicio" class="act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Inicio</button>
     <button data-v="emitir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15h6"/></svg>Emitir</button>
@@ -362,7 +363,7 @@ async function cargarConfig(){
   $$(".pl").forEach(b=>b.classList.toggle("act",b.dataset.pl===CFG.plantilla));$("#ePlantilla").value=CFG.plantilla||"moderna";
   const t=$("#entornoTag");t.className="entorno "+(CFG.entorno==="produccion"?"prod":"beta");t.querySelector("span").textContent=CFG.entorno==="produccion"?"Producción · comprobantes reales":"Modo de pruebas";
   $("#marcaNombre").textContent=(CFG.nombre_comercial||"ZAITEX").toUpperCase();
-  if(CFG.tiene_logo){const src="/api/logo?"+Date.now();$("#chip").innerHTML=`<img src="${src}">`;$("#logoPrev").innerHTML=`<img src="${src}">`}
+  if(CFG.tiene_logo){const src="/api/logo?"+Date.now();$("#logoPrev").innerHTML=`<img src="${src}">`}
   $("#certEstado").textContent=CFG.tiene_cert?"Certificado cargado ✔":"Sin certificado cargado.";
   $("#carpetaTxt").textContent=CFG.carpeta;resTipo();
 }

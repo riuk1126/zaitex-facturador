@@ -86,6 +86,8 @@ class Manejador(BaseHTTPRequestHandler):
                 cfg["tiene_cert"] = bool(cfg["cert_ruta"] and os.path.exists(cfg["cert_ruta"]))
                 cfg["carpeta"] = str(servicio.CARPETA)
                 return self._json(cfg)
+            if p in ("/api/icono", "/favicon.ico"):
+                return self._archivo(pdf.LOGO_DEFECTO, "image/png")
             if p == "/api/logo":
                 logo = servicio.leer_config()["logo"]
                 if not (logo and os.path.exists(logo)):
