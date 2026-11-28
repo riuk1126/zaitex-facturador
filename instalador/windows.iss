@@ -1,0 +1,38 @@
+; Instalador de Windows (Inno Setup)
+#ifndef MyVersion
+  #define MyVersion "1.0.0"
+#endif
+
+[Setup]
+AppId={{8E4B2C7A-5D1F-4A9B-9C3E-7A1B3C5D9E2F}
+AppName=Zaitex Facturador
+AppVersion={#MyVersion}
+AppPublisher=Zaitex
+DefaultDirName={autopf}\Zaitex Facturador
+DefaultGroupName=Zaitex Facturador
+DisableProgramGroupPage=yes
+OutputDir=..\salida
+OutputBaseFilename=Instalar-Zaitex-Facturador
+SetupIconFile=icono.ico
+UninstallDisplayIcon={app}\Zaitex Facturador.exe
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+PrivilegesRequiredOverridesAllowed=dialog
+
+[Languages]
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+
+[Tasks]
+Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
+
+[Files]
+Source: "..\dist\Zaitex Facturador\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\Zaitex Facturador"; Filename: "{app}\Zaitex Facturador.exe"
+Name: "{group}\Desinstalar Zaitex Facturador"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Zaitex Facturador"; Filename: "{app}\Zaitex Facturador.exe"; Tasks: escritorio
+
+[Run]
+Filename: "{app}\Zaitex Facturador.exe"; Description: "Abrir Zaitex Facturador"; Flags: nowait postinstall skipifsilent

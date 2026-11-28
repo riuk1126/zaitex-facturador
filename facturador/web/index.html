@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Zaitex Facturador</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--p:#6C2BD9;--a:#F59E0B;--s:#F3EEFC;--o:#2A1460;--txt:#1b1f2a;--mut:#6b7280;--bd:#e7e7ef;--bg:#f6f6fa;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--r:14px}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,"SF Pro Text",Roboto,sans-serif;color:var(--txt);background:var(--bg);display:flex;height:100vh;overflow:hidden;font-size:14px;-webkit-font-smoothing:antialiased}
+/* ---------- barra lateral ---------- */
+aside{width:236px;background:var(--o);color:#fff;display:flex;flex-direction:column;padding:22px 14px;position:relative;overflow:hidden}
+aside::after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.05);bottom:-90px;right:-120px;pointer-events:none}
+.marca{display:flex;align-items:center;gap:12px;padding:0 6px 26px}
+.chip{width:48px;height:48px;border-radius:13px;background:#fff;display:grid;place-items:center;overflow:hidden;flex:none}
+.chip img{max-width:40px;max-height:40px;object-fit:contain}
+.chip span{color:var(--p);font-weight:800;font-size:22px}
+.marca b{display:block;font-size:16px;letter-spacing:.02em}.marca small{opacity:.65;font-size:12px}
+nav{display:flex;flex-direction:column;gap:3px}
+nav button{all:unset;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;cursor:pointer;color:rgba(255,255,255,.78);position:relative;font-weight:500}
+nav button:hover{background:rgba(255,255,255,.08);color:#fff}
+nav button.act{background:var(--p);color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+nav button.act::before{content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:4px;border-radius:0 4px 4px 0;background:var(--a)}
+nav svg{width:19px;height:19px;flex:none}
+nav .sep{height:1px;background:rgba(255,255,255,.1);margin:10px 6px}
+.entorno{margin-top:auto;font-size:12px;padding:11px 12px;border-radius:10px;display:flex;gap:8px;align-items:center;position:relative;z-index:1}
+.entorno i{width:8px;height:8px;border-radius:50%;flex:none}
+.entorno.beta{background:rgba(245,158,11,.16);color:#fcd34d}.entorno.beta i{background:#f59e0b}
+.entorno.prod{background:rgba(34,197,94,.16);color:#86efac}.entorno.prod i{background:#22c55e}
+/* ---------- contenido ---------- */
+main{flex:1;overflow:auto}
+.top{display:flex;align-items:center;justify-content:space-between;padding:22px 34px 0}
+.top h1{font-size:23px;margin:0}.top p{margin:3px 0 0;color:var(--mut)}
+section{padding:22px 34px 40px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:var(--r);padding:18px 20px;margin-bottom:18px}
+.card h2{font-size:14.5px;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 14px}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:5px;font-weight:600}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid #dcdce6;border-radius:9px;font:inherit;background:#fff;color:var(--txt);transition:border .15s}
+input:focus,select:focus,textarea:focus{outline:3px solid color-mix(in srgb,var(--p) 18%,transparent);border-color:var(--p)}
+.btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:10px;cursor:pointer;font-weight:600;background:#efeff5;color:var(--txt);transition:.15s;white-space:nowrap}
+.btn:hover{filter:brightness(.96)}.btn.p{background:var(--p);color:#fff;box-shadow:0 4px 12px color-mix(in srgb,var(--p) 30%,transparent)}
+.btn.p:hover{filter:brightness(1.07)}.btn.a{background:var(--a);color:#1b1f2a}
+.btn.sm{padding:6px 11px;font-size:12px;border-radius:8px}.btn.full{width:100%}
+.btn[disabled]{opacity:.55;pointer-events:none}
+.oculto{display:none!important}
+.muted{color:var(--mut);font-size:12.5px}
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+.kpi{background:#fff;border:1px solid var(--bd);border-radius:var(--r);padding:16px 18px;position:relative;overflow:hidden}
+.kpi small{color:var(--mut);font-weight:600;font-size:12px}
+.kpi b{display:block;font-size:25px;margin-top:6px;letter-spacing:-.01em}
+.kpi.dest{background:var(--p);color:#fff;border-color:var(--p)}.kpi.dest small{color:rgba(255,255,255,.8)}
+.kpi.dest::after{content:"";position:absolute;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.08);right:-30px;top:-40px}
+.dos{display:grid;grid-template-columns:1.6fr 1fr;gap:18px}
+.barras{display:flex;align-items:flex-end;gap:7px;height:170px;padding-top:10px}
+.barras div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.barras span{width:100%;border-radius:6px 6px 3px 3px;background:var(--p);min-height:3px;opacity:.9;transition:.2s}
+.barras span.cero{background:#ececf3}
+.barras div:hover span{opacity:1;background:var(--a)}
+.barras em{font-style:normal;font-size:10.5px;color:var(--mut)}
+.rapido{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.rap{all:unset;cursor:pointer;background:var(--s);border-radius:var(--r);padding:16px;display:flex;gap:12px;align-items:center;transition:.15s;border:1px solid transparent}
+.rap:hover{border-color:var(--p)}
+.rap .ic{width:42px;height:42px;border-radius:11px;background:var(--p);color:#fff;display:grid;place-items:center;font-size:20px;flex:none}
+.rap b{display:block}.rap small{color:var(--mut)}
+.lista>div{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f1f1f6}
+.lista>div:last-child{border:0}
+/* emitir */
+.seg{display:inline-flex;background:#ebebf2;border-radius:12px;padding:4px;margin-bottom:18px}
+.seg button{all:unset;padding:9px 22px;border-radius:9px;cursor:pointer;font-weight:600;color:#4b5563}
+.seg button.act{background:#fff;color:var(--p);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.lay{display:grid;grid-template-columns:1fr 310px;gap:18px;align-items:start}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);text-align:left;padding:8px 6px;border-bottom:1px solid var(--bd);font-weight:700}
+td{padding:7px 6px;border-bottom:1px solid #f2f2f7;vertical-align:middle}
+td input,td select{padding:8px 9px}
+td select{min-width:110px}
+.num{text-align:right;white-space:nowrap}
+.x{all:unset;cursor:pointer;color:#a1a1aa;padding:5px 8px;border-radius:7px}.x:hover{background:#fee2e2;color:var(--err)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chips button{all:unset;cursor:pointer;padding:6px 12px;border-radius:99px;background:var(--s);color:var(--o);font-size:12.5px;font-weight:600;border:1px solid transparent}
+.chips button:hover{border-color:var(--p)}
+.chips button em{font-style:normal;color:var(--p);margin-left:6px}
+.resumen{position:sticky;top:0;overflow:hidden;padding:0}
+.resumen .cab{background:var(--p);color:#fff;padding:18px 20px}
+.resumen .cab small{opacity:.8}.resumen .cab b{display:block;font-size:30px;margin-top:4px;letter-spacing:-.01em}
+.resumen .cuerpo{padding:16px 20px 20px}
+.tot div{display:flex;justify-content:space-between;padding:5px 0;color:#374151}
+.ac{position:relative}
+.sug{position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid var(--bd);border-radius:10px;box-shadow:0 12px 28px rgba(0,0,0,.12);z-index:5;max-height:240px;overflow:auto;margin-top:4px}
+.sug div{padding:9px 12px;cursor:pointer}.sug div:hover{background:var(--s)}
+.sug small{color:var(--mut);display:block}
+.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700}
+.ACEPTADO{background:#dcfce7;color:var(--ok)}.OBSERVADO{background:#fef9c3;color:#854d0e}.PENDIENTE{background:#ffedd5;color:var(--warn)}.RECHAZADO{background:#fee2e2;color:var(--err)}
+/* marca */
+.logo-box{display:flex;gap:18px;align-items:center}
+.logo-prev{width:130px;height:96px;border:1.5px dashed #cfcfdc;border-radius:12px;display:grid;place-items:center;background:#fafafd;overflow:hidden;flex:none}
+.logo-prev img{max-width:86%;max-height:86%}
+.swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.sw{border:1px solid var(--bd);border-radius:12px;padding:8px;text-align:center}
+.sw input{height:44px;padding:0;border:0;border-radius:8px;cursor:pointer;background:none}
+.sw small{display:block;font-size:11px;color:var(--mut);margin-top:4px}
+.plantillas{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pl{all:unset;cursor:pointer;border:2px solid var(--bd);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:center}
+.pl.act{border-color:var(--p);background:var(--s)}
+.pl .mini{width:38px;height:50px;border-radius:5px;background:#fff;border:1px solid var(--bd);position:relative;overflow:hidden;flex:none}
+.pl .mini::before{content:"";position:absolute;left:0;right:0;top:0;height:14px;background:var(--p)}
+.pl .mini.t{width:24px}
+iframe{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid var(--bd);border-radius:var(--r);background:#fff}
+.ayuda{background:var(--s);border-radius:var(--r);padding:16px 18px;font-size:13px;line-height:1.6}
+.ayuda ol{margin:6px 0 0;padding-left:18px}
+.radio{display:flex;gap:10px}
+.radio label{flex:1;border:2px solid var(--bd);border-radius:12px;padding:12px 14px;cursor:pointer;color:var(--txt);font-weight:600;margin:0}
+.radio input{width:auto;margin-right:6px;accent-color:var(--p)}
+.radio label:has(input:checked){border-color:var(--p);background:var(--s)}
+.radio span{display:block;font-weight:400}
+.toast{position:fixed;right:24px;bottom:24px;background:#111827;color:#fff;padding:12px 16px;border-radius:11px;opacity:0;transform:translateY(10px);transition:.25s;max-width:420px;z-index:20;pointer-events:none}
+.toast.show{opacity:1;transform:none}.toast.err{background:var(--err)}
+.modal{position:fixed;inset:0;background:rgba(15,15,30,.5);display:none;place-items:center;z-index:10;backdrop-filter:blur(3px)}
+.modal.show{display:grid}
+.modal .card{width:460px;text-align:center;padding:30px}
+.modal h3{margin:12px 0 6px;font-size:19px}
+.icono{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;margin:0 auto;font-size:28px;font-weight:700}
+.vacio{text-align:center;padding:30px;color:var(--mut)}
+</style>
+</head>
+<body>
+<aside>
+  <div class="marca"><div class="chip" id="chip"><span>Z</span></div><div><b id="marcaNombre">ZAITEX</b><small>Facturador</small></div></div>
+  <nav>
+    <button data-v="inicio" class="act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Inicio</button>
+    <button data-v="emitir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15h6"/></svg>Emitir</button>
+    <button data-v="historial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Historial</button>
+    <button data-v="clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>Clientes</button>
+    <button data-v="productos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7l10-4 10 4-10 4z"/><path d="M6 9v5c0 1.7 2.7 3 6 3s6-1.3 6-3V9M22 7v6"/></svg>Cursos</button>
+    <div class="sep"></div>
+    <button data-v="marca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1 3.7A1.6 1.6 0 0 1 12 22z"/></svg>Mi marca</button>
+    <button data-v="sunat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Conexión SUNAT</button>
+  </nav>
+  <div id="entornoTag" class="entorno beta"><i></i><span>Modo de pruebas</span></div>
+</aside>
+
+<main>
+<div class="top"><div><h1 id="titulo">Inicio</h1><p id="subtitulo"></p></div><button class="btn p" id="btnNuevo">+ Nuevo comprobante</button></div>
+
+<!-- ============ INICIO ============ -->
+<section id="v-inicio">
+  <div class="kpis">
+    <div class="kpi dest"><small>Ventas del mes</small><b id="kMes">S/ 0.00</b></div>
+    <div class="kpi"><small>Ventas de hoy</small><b id="kHoy">S/ 0.00</b></div>
+    <div class="kpi"><small>Comprobantes del mes</small><b id="kN">0</b></div>
+    <div class="kpi"><small>Pendientes de envío</small><b id="kPend">0</b></div>
+  </div>
+  <div class="dos">
+    <div>
+      <div class="rapido">
+        <button class="rap" onclick="nuevo('03')"><span class="ic">B</span><span><b>Nueva boleta</b><small>Para alumnos con DNI</small></span></button>
+        <button class="rap" onclick="nuevo('01')"><span class="ic">F</span><span><b>Nueva factura</b><small>Para empresas con RUC</small></span></button>
+      </div>
+      <div class="card"><h2>Ventas de los últimos 14 días</h2><div class="barras" id="barras"></div></div>
+    </div>
+    <div class="card"><h2>Últimos comprobantes <button class="btn sm" onclick="ir('historial')">Ver todo</button></h2><div class="lista" id="ultimos"></div></div>
+  </div>
+</section>
+
+<!-- ============ EMITIR ============ -->
+<section id="v-emitir" class="oculto">
+  <div class="seg"><button data-t="03" class="act">Boleta</button><button data-t="01">Factura</button></div>
+  <div class="lay">
+    <div>
+      <div class="card"><h2>Cliente</h2>
+        <div class="grid">
+          <div><label>Tipo de documento</label><select id="cTipo"><option value="1">DNI</option><option value="6">RUC</option><option value="4">Carné de extranjería</option><option value="7">Pasaporte</option><option value="-">Sin documento</option></select></div>
+          <div class="ac"><label>Número</label><input id="cNum" inputmode="numeric" autocomplete="off"><div class="sug oculto" id="sugNum"></div></div>
+          <div class="ac" style="grid-column:span 2"><label id="lblNombre">Nombre completo</label><input id="cNombre" autocomplete="off" placeholder="Escribe para buscar un cliente guardado"><div class="sug oculto" id="sugNombre"></div></div>
+          <div style="grid-column:1/-1"><label>Dirección (opcional)</label><input id="cDir"></div>
+        </div>
+      </div>
+      <div class="card"><h2>Detalle</h2>
+        <div class="chips" id="chips"></div>
+        <table><thead><tr><th style="width:40%">Descripción</th><th style="width:9%">Cant.</th><th style="width:14%">Precio</th><th style="width:16%">IGV</th><th class="num">Importe</th><th></th></tr></thead>
+        <tbody id="items"></tbody></table>
+        <div style="margin-top:12px"><button class="btn sm" id="addItem">+ Agregar línea</button></div>
+      </div>
+    </div>
+    <div class="card resumen">
+      <div class="cab"><small id="resTipo">Boleta · Serie B001</small><b id="tTot">S/ 0.00</b></div>
+      <div class="cuerpo">
+        <div class="tot"><div><span>Op. gravadas</span><span id="tGrav">S/ 0.00</span></div>
+          <div id="rowExo" class="oculto"><span>Op. exoneradas</span><span id="tExo">S/ 0.00</span></div>
+          <div id="rowIna" class="oculto"><span>Op. inafectas</span><span id="tIna">S/ 0.00</span></div>
+          <div><span>IGV (18%)</span><span id="tIgv">S/ 0.00</span></div></div>
+        <div style="margin:16px 0 10px"><label>Formato del PDF</label><select id="ePlantilla"><option value="moderna">A4 moderno</option><option value="ticket">Ticket 80 mm</option></select></div>
+        <button class="btn p full" id="btnEmitir">Emitir y enviar a SUNAT</button>
+        <button class="btn full" id="btnPrev" style="margin-top:8px">Vista previa</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HISTORIAL ============ -->
+<section id="v-historial" class="oculto">
+  <div class="card">
+    <div style="display:flex;gap:10px;margin-bottom:12px"><input id="buscar" placeholder="Buscar por cliente, documento o número (B001-5)"><button class="btn" id="btnCarpeta">Abrir carpeta</button></div>
+    <table><thead><tr><th>Fecha</th><th>Comprobante</th><th>Cliente</th><th class="num">Total</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="hist"></tbody></table>
+    <div class="vacio" id="histVacio">Aún no has emitido comprobantes.</div>
+  </div>
+</section>
+
+<!-- ============ CLIENTES ============ -->
+<section id="v-clientes" class="oculto">
+  <div class="lay" style="grid-template-columns:1fr 320px">
+    <div class="card"><input id="buscarCli" placeholder="Buscar cliente" style="margin-bottom:12px">
+      <table><thead><tr><th>Cliente</th><th>Documento</th><th class="num">Compras</th><th></th></tr></thead><tbody id="tCli"></tbody></table>
+      <div class="vacio" id="cliVacio">Los clientes se guardan solos cuando les emites un comprobante.</div></div>
+    <div class="card"><h2 id="cliFormT">Agregar cliente</h2>
+      <input type="hidden" id="fcId">
+      <label>Tipo</label><select id="fcTipo"><option value="1">DNI</option><option value="6">RUC</option><option value="4">Carné de extranjería</option><option value="7">Pasaporte</option></select>
+      <label style="margin-top:10px">Número</label><input id="fcNum">
+      <label style="margin-top:10px">Nombre o razón social</label><input id="fcNombre">
+      <label style="margin-top:10px">Dirección</label><input id="fcDir">
+      <button class="btn p full" style="margin-top:14px" id="guardarCli">Guardar cliente</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CURSOS ============ -->
+<section id="v-productos" class="oculto">
+  <div class="lay" style="grid-template-columns:1fr 320px">
+    <div class="card"><table><thead><tr><th>Curso o producto</th><th class="num">Precio</th><th>IGV</th><th class="num">Vendidos</th><th></th></tr></thead><tbody id="tProd"></tbody></table>
+      <div class="vacio" id="prodVacio">Agrega tus cursos para elegirlos con un clic al emitir.</div></div>
+    <div class="card"><h2 id="prodFormT">Agregar curso</h2>
+      <input type="hidden" id="fpId">
+      <label>Descripción</label><input id="fpDesc" placeholder="Curso de CorelDRAW básico">
+      <label style="margin-top:10px">Precio (con IGV)</label><input id="fpPrecio" type="number" step="0.01">
+      <label style="margin-top:10px">IGV</label><select id="fpAfe"><option value="10">Gravado</option><option value="20">Exonerado</option><option value="30">Inafecto</option></select>
+      <button class="btn p full" style="margin-top:14px" id="guardarProd">Guardar curso</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MI MARCA ============ -->
+<section id="v-marca" class="oculto">
+  <div class="lay" style="grid-template-columns:minmax(380px,1fr) 1fr">
+    <div>
+      <div class="card"><h2>Logo y colores</h2>
+        <div class="logo-box"><div class="logo-prev" id="logoPrev"><span class="muted">Sin logo</span></div>
+          <div><label class="btn p sm" style="color:#fff;margin:0">Subir logo<input type="file" id="logoFile" accept=".png,.jpg,.jpeg" hidden></label>
+          <p class="muted" style="margin:8px 0 0">Al subirlo, el programa toma los colores de tu logo y los aplica a todo.</p>
+          <button class="btn sm" id="btnColoresLogo" style="margin-top:8px">↺ Volver a sacar colores del logo</button></div></div>
+        <div class="swatches" style="margin-top:16px">
+          <div class="sw"><input type="color" id="color_primario"><small>Principal</small></div>
+          <div class="sw"><input type="color" id="color_acento"><small>Acento</small></div>
+          <div class="sw"><input type="color" id="color_oscuro"><small>Oscuro</small></div>
+          <div class="sw"><input type="color" id="color_secundario"><small>Fondo suave</small></div>
+        </div>
+      </div>
+      <div class="card"><h2>Formato del comprobante</h2>
+        <div class="plantillas">
+          <button class="pl" data-pl="moderna"><span class="mini"></span><span><b>A4 moderno</b><br><span class="muted">Para enviar por correo o WhatsApp</span></span></button>
+          <button class="pl" data-pl="ticket"><span class="mini t"></span><span><b>Ticket 80 mm</b><br><span class="muted">Para impresora térmica</span></span></button>
+        </div>
+        <label style="margin-top:14px">Mensaje al pie</label><input id="pie" placeholder="Gracias por aprender con Zaitex">
+      </div>
+      <div class="card"><h2>Datos de la empresa</h2>
+        <div class="grid">
+          <div><label>RUC</label><input id="ruc" maxlength="11" inputmode="numeric"></div>
+          <div><label>Nombre comercial</label><input id="nombre_comercial"></div>
+          <div style="grid-column:1/-1"><label>Razón social (como figura en SUNAT)</label><input id="razon_social"></div>
+          <div style="grid-column:1/-1"><label>Dirección fiscal</label><input id="direccion"></div>
+          <div><label>Ubigeo</label><input id="ubigeo" maxlength="6" placeholder="150106"></div>
+          <div><label>Teléfono / WhatsApp</label><input id="telefono"></div>
+          <div><label>Correo</label><input id="email"></div>
+          <div><label>Web</label><input id="web"></div>
+          <div><label>Serie de boletas</label><input id="serie_boleta" maxlength="4"></div>
+          <div><label>Serie de facturas</label><input id="serie_factura" maxlength="4"></div>
+        </div>
+      </div>
+      <button class="btn p" id="guardarMarca">Guardar cambios</button>
+    </div>
+    <div style="position:sticky;top:0"><iframe id="prevFrame" title="Vista previa"></iframe></div>
+  </div>
+</section>
+
+<!-- ============ SUNAT ============ -->
+<section id="v-sunat" class="oculto">
+  <div class="lay" style="grid-template-columns:1fr 340px">
+    <div>
+      <div class="card"><h2>Modo de trabajo</h2>
+        <div class="radio">
+          <label><input type="radio" name="entorno" value="beta">Pruebas<span class="muted">Se envía al ambiente de pruebas de la SUNAT. Sin valor tributario.</span></label>
+          <label><input type="radio" name="entorno" value="produccion">Producción<span class="muted">Comprobantes reales y válidos ante la SUNAT.</span></label>
+        </div>
+      </div>
+      <div class="card"><h2>Certificado digital</h2>
+        <p class="muted" id="certEstado">Sin certificado cargado.</p>
+        <div class="grid">
+          <div><label class="btn sm" style="margin:0">Subir certificado (.pfx / .p12)<input type="file" id="certFile" accept=".pfx,.p12" hidden></label></div>
+          <div><label>Contraseña del certificado</label><input type="password" id="cert_clave"></div>
+        </div>
+        <div style="margin-top:12px"><button class="btn sm" id="probarCert">Probar certificado</button></div>
+      </div>
+      <div class="card"><h2>Usuario secundario SOL</h2>
+        <div class="grid">
+          <div><label>Usuario (sin el RUC)</label><input id="usuario_sol" placeholder="FACTURA1"></div>
+          <div><label>Clave</label><input type="password" id="clave_sol"></div>
+        </div>
+        <p class="muted">En modo Pruebas no hace falta: el programa usa el usuario de pruebas de la SUNAT.</p>
+      </div>
+      <button class="btn p" id="guardarSunat">Guardar</button>
+    </div>
+    <div class="ayuda"><b>Pasos para pasar a Producción</b>
+      <ol>
+        <li>Entra a SUNAT Operaciones en Línea con tu Clave SOL.</li>
+        <li>Pide tu <b>Certificado Digital Tributario</b> gratuito (Empresas → Comprobantes de pago → Certificado Digital Tributario).</li>
+        <li>Afíliate al <b>Sistema de Emisión Electrónica desde los sistemas del contribuyente</b> y registra ese certificado.</li>
+        <li>Crea un <b>usuario secundario SOL</b> con permiso de emisión electrónica.</li>
+        <li>Prueba en modo Pruebas hasta ver "Aceptado" y recién cambia a Producción.</li>
+      </ol>
+      <p class="muted">Tus claves se guardan solo en esta computadora: <span id="carpetaTxt"></span></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="modal" id="modal"><div class="card">
+  <div class="icono" id="mIcono"></div><h3 id="mTitulo"></h3><p id="mTexto" class="muted"></p>
+  <div style="display:flex;gap:10px;justify-content:center;margin-top:20px"><button class="btn p" id="mPdf">Abrir PDF</button><button class="btn" id="mCerrar">Nuevo comprobante</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+let CFG={}, tipo="03", ultimoId=null, PRODS=[];
+const fmt=n=>"S/ "+Number(n).toLocaleString("es-PE",{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+function toast(t,err){const e=$("#toast");e.textContent=t;e.className="toast show"+(err?" err":"");clearTimeout(e._t);e._t=setTimeout(()=>e.className="toast",4200)}
+async function api(url,opt={}){const r=await fetch(url,opt);const ct=r.headers.get("content-type")||"";if(ct.includes("json")){const j=await r.json();if(!r.ok)throw new Error(j.error||"Error");return j}if(!r.ok)throw new Error("Error "+r.status);return r.blob()}
+const post=(u,d)=>api(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d||{})});
+
+// ---------- navegación ----------
+const TIT={inicio:["Inicio",""],emitir:["Nuevo comprobante","Elige el cliente y los cursos. El PDF sale con tu marca."],historial:["Historial","Todos tus comprobantes y su estado en la SUNAT."],clientes:["Clientes","Tus alumnos y empresas guardados."],productos:["Cursos y productos","Tu catálogo para emitir más rápido."],marca:["Mi marca","Así se verán tus boletas y facturas."],sunat:["Conexión SUNAT","Firma y envío directo a la SUNAT."]};
+function ir(v){$$("nav button").forEach(x=>x.classList.toggle("act",x.dataset.v===v));$$("main>section").forEach(s=>s.classList.toggle("oculto",s.id!=="v-"+v));
+  $("#titulo").textContent=TIT[v][0];$("#subtitulo").textContent=v==="inicio"?saludo():TIT[v][1];$("#btnNuevo").classList.toggle("oculto",v==="emitir");
+  ({inicio:cargarInicio,historial:cargarHist,clientes:cargarClientes,productos:cargarProductos,marca:()=>vistaPrevia(true),emitir:cargarChips})[v]?.()}
+$$("nav button").forEach(b=>b.onclick=()=>ir(b.dataset.v));
+$("#btnNuevo").onclick=()=>ir("emitir");
+function nuevo(t){ir("emitir");$(`.seg button[data-t='${t}']`).click()}
+function saludo(){const h=new Date().getHours();const s=h<12?"Buenos días":h<19?"Buenas tardes":"Buenas noches";return `${s} · ${new Date().toLocaleDateString("es-PE",{weekday:"long",day:"numeric",month:"long"})}`}
+
+// ---------- tema y configuración ----------
+function aplicarTema(c){const r=document.documentElement.style;r.setProperty("--p",c.color_primario);r.setProperty("--a",c.color_acento||c.color_primario);r.setProperty("--s",c.color_secundario);r.setProperty("--o",c.color_oscuro)}
+async function cargarConfig(){
+  CFG=await api("/api/config");aplicarTema(CFG);
+  for(const k of ["ruc","razon_social","nombre_comercial","direccion","ubigeo","telefono","email","web","pie","serie_factura","serie_boleta","usuario_sol","clave_sol","cert_clave","color_primario","color_secundario","color_acento","color_oscuro"]){const e=document.getElementById(k);if(e)e.value=CFG[k]||""}
+  $$("input[name=entorno]").forEach(r=>r.checked=r.value===CFG.entorno);
+  $$(".pl").forEach(b=>b.classList.toggle("act",b.dataset.pl===CFG.plantilla));$("#ePlantilla").value=CFG.plantilla||"moderna";
+  const t=$("#entornoTag");t.className="entorno "+(CFG.entorno==="produccion"?"prod":"beta");t.querySelector("span").textContent=CFG.entorno==="produccion"?"Producción · comprobantes reales":"Modo de pruebas";
+  $("#marcaNombre").textContent=(CFG.nombre_comercial||"ZAITEX").toUpperCase();
+  if(CFG.tiene_logo){const src="/api/logo?"+Date.now();$("#chip").innerHTML=`<img src="${src}">`;$("#logoPrev").innerHTML=`<img src="${src}">`}
+  $("#certEstado").textContent=CFG.tiene_cert?"Certificado cargado ✔":"Sin certificado cargado.";
+  $("#carpetaTxt").textContent=CFG.carpeta;resTipo();
+}
+const val=ids=>Object.fromEntries(ids.map(k=>[k,document.getElementById(k).value]));
+["color_primario","color_acento","color_oscuro","color_secundario"].forEach(k=>$("#"+k).oninput=()=>aplicarTema(val(["color_primario","color_acento","color_oscuro","color_secundario"])));
+async function subir(clase,file){await api(`/api/subir?clase=${clase}&nombre=${encodeURIComponent(file.name)}`,{method:"POST",body:file})}
+$("#logoFile").onchange=async e=>{try{await subir("logo",e.target.files[0]);await cargarConfig();vistaPrevia(true);toast("Logo listo. Tomé los colores de tu logo 🎨")}catch(x){toast(x.message,1)}};
+$("#btnColoresLogo").onclick=async()=>{try{await post("/api/colores_del_logo");await cargarConfig();vistaPrevia(true);toast("Colores tomados del logo")}catch(x){toast(x.message,1)}};
+$$(".pl").forEach(b=>b.onclick=()=>{$$(".pl").forEach(x=>x.classList.toggle("act",x===b));CFG.plantilla=b.dataset.pl;vistaPrevia(true)});
+$("#guardarMarca").onclick=async()=>{try{const d=val(["ruc","razon_social","nombre_comercial","direccion","ubigeo","telefono","email","web","pie","serie_factura","serie_boleta","color_primario","color_secundario","color_acento","color_oscuro"]);d.plantilla=CFG.plantilla||"moderna";await post("/api/config",d);await cargarConfig();vistaPrevia(true);toast("Cambios guardados")}catch(x){toast(x.message,1)}};
+$("#certFile").onchange=async e=>{try{await subir("cert",e.target.files[0]);await cargarConfig();toast("Certificado cargado. Escribe su contraseña y pruébalo.")}catch(x){toast(x.message,1)}};
+$("#guardarSunat").onclick=async()=>{try{const d=val(["usuario_sol","clave_sol","cert_clave"]);d.entorno=$("input[name=entorno]:checked").value;
+  if(d.entorno==="produccion"&&CFG.entorno!=="produccion"&&!confirm("¿Pasar a Producción? Desde ahora los comprobantes serán reales ante la SUNAT."))return;
+  await post("/api/config",d);await cargarConfig();toast("Guardado")}catch(x){toast(x.message,1)}};
+$("#probarCert").onclick=async()=>{try{await post("/api/config",val(["cert_clave"]));const r=await post("/api/probar_certificado");toast(`Certificado válido hasta el ${r.vence}`)}catch(x){toast(x.message,1)}};
+async function vistaPrevia(enMarca){try{
+  const d=enMarca?{tipo:"03",plantilla:CFG.plantilla,cliente:{tipo_doc:"1",num_doc:"45678912",nombre:"María Pérez Quispe"},items:[{descripcion:"Curso de CorelDRAW básico",cantidad:1,precio:250},{descripcion:"Taller de sublimación",cantidad:1,precio:80}]}
+    :{tipo,plantilla:$("#ePlantilla").value,cliente:cliente(),items:items()};
+  if(enMarca){await post("/api/config",Object.assign(val(["color_primario","color_secundario","color_acento","color_oscuro","pie","nombre_comercial","razon_social","ruc","direccion","telefono","email","web"]),{plantilla:CFG.plantilla}))}
+  const b=await post("/api/vista_previa",d);const u=URL.createObjectURL(b);if(enMarca)$("#prevFrame").src=u+"#toolbar=0&view=FitH";else window.open(u)}catch(x){toast(x.message,1)}}
+let _pv;$$("#v-marca input").forEach(i=>i.addEventListener("change",()=>{clearTimeout(_pv);_pv=setTimeout(()=>vistaPrevia(true),300)}));
+
+// ---------- inicio ----------
+async function cargarInicio(){const r=await api("/api/resumen");$("#kMes").textContent=fmt(r.mes);$("#kHoy").textContent=fmt(r.hoy);$("#kN").textContent=r.n_mes;$("#kPend").textContent=r.pendientes;
+  const max=Math.max(...r.dias.map(d=>d.total),1);
+  $("#barras").innerHTML=r.dias.map(d=>`<div title="${d.fecha.split("-").reverse().join("/")}: ${fmt(d.total)}"><span class="${d.total?"":"cero"}" style="height:${Math.max(2,d.total/max*100)}%"></span><em>${+d.fecha.slice(8)}</em></div>`).join("");
+  const h=(await api("/api/historial")).slice(0,6);
+  $("#ultimos").innerHTML=h.length?h.map(f=>`<div><span><b>${f.serie}-${f.numero}</b><br><span class="muted">${esc(f.cliente||"Clientes varios")}</span></span><span style="text-align:right">${fmt(f.total)}<br><span class="badge ${f.estado}">${f.estado}</span></span></div>`).join(""):`<div class="vacio">Aquí verás tus últimos comprobantes.</div>`}
+
+// ---------- emitir ----------
+function resTipo(){$("#resTipo").textContent=`${tipo==="01"?"Factura":"Boleta"} · Serie ${tipo==="01"?CFG.serie_factura:CFG.serie_boleta}`}
+$$(".seg button").forEach(b=>b.onclick=()=>{tipo=b.dataset.t;$$(".seg button").forEach(x=>x.classList.toggle("act",x===b));
+  if(tipo==="01")$("#cTipo").value="6";else if($("#cTipo").value==="6")$("#cTipo").value="1";ajustarCliente();resTipo()});
+function ajustarCliente(){const t=$("#cTipo").value;$("#lblNombre").textContent=t==="6"?"Razón social":"Nombre completo";$("#cNum").placeholder={"6":"20123456789","1":"45678912"}[t]||"";$("#cNum").disabled=t==="-";if(t==="-")$("#cNum").value="";$$("#cTipo option").forEach(o=>o.disabled=tipo==="01"&&o.value!=="6")}
+$("#cTipo").onchange=ajustarCliente;
+function autocompletar(input,caja){let t;input.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(async()=>{const q=input.value.trim();if(q.length<2){caja.classList.add("oculto");return}
+  const cs=(await api("/api/clientes?q="+encodeURIComponent(q))).filter(c=>tipo!=="01"||c.tipo_doc==="6").slice(0,6);
+  if(!cs.length){caja.classList.add("oculto");return}
+  caja.innerHTML=cs.map((c,i)=>`<div data-i="${i}">${esc(c.nombre)}<small>${esc(c.num_doc)}</small></div>`).join("");caja.classList.remove("oculto");
+  caja.querySelectorAll("div").forEach(d=>d.onmousedown=()=>{const c=cs[d.dataset.i];$("#cTipo").value=c.tipo_doc;ajustarCliente();$("#cNum").value=c.num_doc;$("#cNombre").value=c.nombre;$("#cDir").value=c.direccion||"";caja.classList.add("oculto")})},200)});
+  input.addEventListener("blur",()=>setTimeout(()=>caja.classList.add("oculto"),150))}
+autocompletar($("#cNombre"),$("#sugNombre"));autocompletar($("#cNum"),$("#sugNum"));
+async function cargarChips(){PRODS=await api("/api/productos");$("#chips").innerHTML=PRODS.slice(0,10).map((p,i)=>`<button data-i="${i}">${esc(p.descripcion)}<em>${fmt(p.precio)}</em></button>`).join("");
+  $$("#chips button").forEach(b=>b.onclick=()=>{const p=PRODS[b.dataset.i];const vacia=[...$("#items").children].find(tr=>!tr.querySelector(".desc").value);const tr=vacia||fila();tr.querySelector(".desc").value=p.descripcion;tr.querySelector(".precio").value=p.precio;tr.querySelector(".afe").value=p.afectacion;calc()})}
+function fila(d={}){const tr=document.createElement("tr");tr.innerHTML=`<td><input class="desc" placeholder="Ej. Curso de CorelDRAW básico" list="dlProd"></td><td><input class="cant" type="number" min="0" step="any" value="1"></td><td><input class="precio" type="number" min="0" step="0.01" placeholder="0.00"></td><td><select class="afe"><option value="10">Gravado</option><option value="20">Exonerado</option><option value="30">Inafecto</option></select></td><td class="num imp">S/ 0.00</td><td><button class="x" title="Quitar">✕</button></td>`;
+  tr.querySelector(".x").onclick=()=>{tr.remove();if(!$("#items").children.length)fila();calc()};tr.querySelectorAll("input,select").forEach(i=>i.oninput=calc);
+  tr.querySelector(".desc").addEventListener("change",e=>{const p=PRODS.find(p=>p.descripcion===e.target.value);if(p&&!tr.querySelector(".precio").value){tr.querySelector(".precio").value=p.precio;tr.querySelector(".afe").value=p.afectacion;calc()}});
+  $("#items").appendChild(tr);calc();return tr}
+$("#addItem").onclick=()=>fila().querySelector(".desc").focus();
+function items(){return [...$("#items").children].map(tr=>({descripcion:tr.querySelector(".desc").value.trim(),cantidad:parseFloat(tr.querySelector(".cant").value)||0,precio:parseFloat(tr.querySelector(".precio").value)||0,afectacion:tr.querySelector(".afe").value})).filter(i=>i.descripcion&&i.cantidad>0)}
+function cliente(){return{tipo_doc:$("#cTipo").value,num_doc:$("#cNum").value.trim(),nombre:$("#cNombre").value.trim(),direccion:$("#cDir").value.trim()}}
+function calc(){let g=0,e=0,n=0,igv=0;[...$("#items").children].forEach(tr=>{const c=parseFloat(tr.querySelector(".cant").value)||0,p=parseFloat(tr.querySelector(".precio").value)||0,a=tr.querySelector(".afe").value;const imp=r2(c*p);tr.querySelector(".imp").textContent=fmt(imp);
+  if(a==="10"){const v=r2(c*p/1.18);g+=v;igv+=imp-v}else if(a==="20")e+=imp;else n+=imp});
+  $("#tGrav").textContent=fmt(r2(g));$("#tExo").textContent=fmt(r2(e));$("#tIna").textContent=fmt(r2(n));$("#tIgv").textContent=fmt(r2(igv));$("#tTot").textContent=fmt(r2(g+e+n+igv));
+  $("#rowExo").classList.toggle("oculto",!e);$("#rowIna").classList.toggle("oculto",!n)}
+$("#btnPrev").onclick=()=>vistaPrevia(false);
+$("#ePlantilla").onchange=()=>post("/api/config",{plantilla:$("#ePlantilla").value}).then(()=>CFG.plantilla=$("#ePlantilla").value);
+$("#btnEmitir").onclick=async()=>{const its=items();if(!its.length)return toast("Agrega al menos una línea con descripción y precio.",1);
+  const b=$("#btnEmitir");b.disabled=true;b.textContent="Enviando a la SUNAT…";
+  try{const r=await post("/api/emitir",{tipo,cliente:cliente(),items:its,enviar:true});ultimoId=r.id;mostrarResultado(r)}catch(x){toast(x.message,1)}
+  finally{b.disabled=false;b.textContent="Emitir y enviar a SUNAT"}};
+function mostrarResultado(r){const ok=r.estado==="ACEPTADO"||r.estado==="OBSERVADO";const pend=r.estado==="PENDIENTE";const ic=$("#mIcono");
+  ic.textContent=ok?"✓":pend?"!":"✕";ic.style.background=ok?"#dcfce7":pend?"#ffedd5":"#fee2e2";ic.style.color=ok?"#15803d":pend?"#b45309":"#b91c1c";
+  $("#mTitulo").textContent=`${r.serie_numero} · ${ok?"Aceptado por la SUNAT":pend?"Guardado, falta enviar":"Rechazado por la SUNAT"}`;
+  $("#mTexto").textContent=(r.codigo&&r.codigo!=="0"?`[${r.codigo}] `:"")+r.mensaje+(pend?" Puedes reenviarlo desde el Historial (tienes hasta 3 días).":"");
+  $("#modal").classList.add("show")}
+$("#mPdf").onclick=()=>window.open(`/api/archivo/${ultimoId}/pdf`);
+$("#mCerrar").onclick=()=>{$("#modal").classList.remove("show");$("#items").innerHTML="";fila();["cNum","cNombre","cDir"].forEach(i=>$("#"+i).value="");cargarChips()};
+
+// ---------- historial ----------
+async function cargarHist(){const filas=await api("/api/historial?q="+encodeURIComponent($("#buscar").value));$("#histVacio").classList.toggle("oculto",!!filas.length);
+  $("#hist").innerHTML=filas.map(f=>`<tr><td>${f.fecha.split("-").reverse().join("/")}</td><td><b>${f.tipo==="01"?"Factura":"Boleta"}</b> ${f.serie}-${f.numero}${f.entorno!=="produccion"?' <span class="muted">(prueba)</span>':""}</td><td>${esc(f.cliente||"Clientes varios")}<br><span class="muted">${esc(f.doc)}</span></td><td class="num">${fmt(f.total)}</td><td><span class="badge ${f.estado}" title="${esc(f.mensaje)}">${f.estado}</span></td>
+  <td style="white-space:nowrap"><button class="btn sm" onclick="window.open('/api/archivo/${f.id}/pdf')">PDF</button> <a class="btn sm" href="/api/archivo/${f.id}/xml">XML</a> ${f.estado==="ACEPTADO"||f.estado==="OBSERVADO"?`<a class="btn sm" href="/api/archivo/${f.id}/cdr">CDR</a>`:""} ${f.estado==="PENDIENTE"?`<button class="btn sm p" onclick="reenviar(${f.id})">Reenviar</button>`:""} <button class="btn sm" title="Rehacer el PDF con tu diseño actual" onclick="rehacer(${f.id})">↻</button></td></tr>`).join("")}
+$("#buscar").oninput=()=>{clearTimeout(window._b);window._b=setTimeout(cargarHist,250)};
+$("#btnCarpeta").onclick=()=>post("/api/abrir_carpeta_principal");
+async function reenviar(id){try{const r=await post("/api/reenviar/"+id);toast(`${r.estado}: ${r.mensaje}`,r.estado!=="ACEPTADO"&&r.estado!=="OBSERVADO");cargarHist()}catch(x){toast(x.message,1)}}
+async function rehacer(id){try{await post("/api/rehacer_pdf/"+id);toast("PDF actualizado con tu diseño actual")}catch(x){toast(x.message,1)}}
+
+// ---------- clientes ----------
+const TD={"1":"DNI","6":"RUC","4":"C.E.","7":"Pasaporte","-":"-"};
+async function cargarClientes(){const cs=await api("/api/clientes?q="+encodeURIComponent($("#buscarCli").value));$("#cliVacio").classList.toggle("oculto",!!cs.length);
+  $("#tCli").innerHTML=cs.map((c,i)=>`<tr><td><b>${esc(c.nombre)}</b><br><span class="muted">${esc(c.direccion)}</span></td><td>${TD[c.tipo_doc]} ${esc(c.num_doc)}</td><td class="num">${c.usos}</td><td class="num"><button class="btn sm" data-e="${i}">Editar</button> <button class="x" data-b="${c.id}">✕</button></td></tr>`).join("");
+  $$("#tCli [data-e]").forEach(b=>b.onclick=()=>{const c=cs[b.dataset.e];$("#fcId").value=c.id;$("#fcTipo").value=c.tipo_doc;$("#fcNum").value=c.num_doc;$("#fcNombre").value=c.nombre;$("#fcDir").value=c.direccion||"";$("#cliFormT").textContent="Editar cliente"});
+  $$("#tCli [data-b]").forEach(b=>b.onclick=async()=>{if(confirm("¿Quitar este cliente de la lista?")){await post("/api/borrar/clientes/"+b.dataset.b);cargarClientes()}})}
+$("#buscarCli").oninput=()=>{clearTimeout(window._c);window._c=setTimeout(cargarClientes,250)};
+$("#guardarCli").onclick=async()=>{const d={id:$("#fcId").value||null,tipo_doc:$("#fcTipo").value,num_doc:$("#fcNum").value.trim(),nombre:$("#fcNombre").value.trim(),direccion:$("#fcDir").value.trim()};
+  if(!d.num_doc||!d.nombre)return toast("Completa número y nombre.",1);await post("/api/clientes",d);["fcId","fcNum","fcNombre","fcDir"].forEach(i=>$("#"+i).value="");$("#cliFormT").textContent="Agregar cliente";cargarClientes();toast("Cliente guardado")};
+
+// ---------- cursos ----------
+const AF={"10":"Gravado","20":"Exonerado","30":"Inafecto"};
+async function cargarProductos(){PRODS=await api("/api/productos");$("#prodVacio").classList.toggle("oculto",!!PRODS.length);
+  $("#tProd").innerHTML=PRODS.map((p,i)=>`<tr><td><b>${esc(p.descripcion)}</b></td><td class="num">${fmt(p.precio)}</td><td>${AF[p.afectacion]}</td><td class="num">${p.usos}</td><td class="num"><button class="btn sm" data-e="${i}">Editar</button> <button class="x" data-b="${p.id}">✕</button></td></tr>`).join("");
+  $$("#tProd [data-e]").forEach(b=>b.onclick=()=>{const p=PRODS[b.dataset.e];$("#fpId").value=p.id;$("#fpDesc").value=p.descripcion;$("#fpPrecio").value=p.precio;$("#fpAfe").value=p.afectacion;$("#prodFormT").textContent="Editar curso"});
+  $$("#tProd [data-b]").forEach(b=>b.onclick=async()=>{if(confirm("¿Quitar este curso?")){await post("/api/borrar/productos/"+b.dataset.b);cargarProductos()}});
+  $("#dlProd").innerHTML=PRODS.map(p=>`<option value="${esc(p.descripcion)}">`).join("")}
+$("#guardarProd").onclick=async()=>{const d={id:$("#fpId").value||null,descripcion:$("#fpDesc").value.trim(),precio:parseFloat($("#fpPrecio").value),afectacion:$("#fpAfe").value};
+  if(!d.descripcion||!(d.precio>=0))return toast("Completa descripción y precio.",1);await post("/api/productos",d);["fpId","fpDesc","fpPrecio"].forEach(i=>$("#"+i).value="");$("#prodFormT").textContent="Agregar curso";cargarProductos();toast("Curso guardado")};
+
+document.body.insertAdjacentHTML("beforeend",'<datalist id="dlProd"></datalist>');
+cargarConfig().then(()=>{fila();ajustarCliente();ir("inicio");cargarProductos()});
+</script>
+</body>
+</html>

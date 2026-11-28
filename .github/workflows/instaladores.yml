@@ -1,0 +1,87 @@
+name: Crear instaladores
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Compilar programa
+        run: >
+          pyinstaller --noconfirm --windowed --onedir
+          --name "Zaitex Facturador"
+          --icon instalador/icono.ico
+          --add-data "facturador/web;facturador/web"
+          zaitex_facturador.py
+      - name: Instalar Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Crear instalador .exe
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyVersion=1.0.${{ github.run_number }}" instalador\windows.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: salida/*.exe
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pillow
+      - name: Compilar aplicación
+        run: >
+          pyinstaller --noconfirm --windowed --onedir
+          --name "Zaitex Facturador"
+          --icon instalador/icono.png
+          --osx-bundle-identifier com.zaitex.facturador
+          --add-data "facturador/web:facturador/web"
+          zaitex_facturador.py
+      - name: Crear instalador .dmg
+        run: |
+          mkdir -p dmg salida
+          cp -R "dist/Zaitex Facturador.app" dmg/
+          ln -s /Applications dmg/Aplicaciones
+          hdiutil create -volname "Zaitex Facturador" -srcfolder dmg -ov -format UDZO "salida/Instalar-Zaitex-Facturador-Mac.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: salida/*.dmg
+
+  publicar:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: archivos
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" archivos/windows/*.exe archivos/mac/*.dmg \
+            --repo "${{ github.repository }}" \
+            --title "Zaitex Facturador 1.0.${{ github.run_number }}" \
+            --notes "Descarga el instalador: .exe para Windows o .dmg para Mac."
