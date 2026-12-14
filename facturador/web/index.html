@@ -131,9 +131,85 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid v
 .modal h3{margin:12px 0 6px;font-size:19px}
 .icono{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;margin:0 auto;font-size:28px;font-weight:700}
 .vacio{text-align:center;padding:30px;color:var(--mut)}
+/* ===== pantalla de inicio animada (logo Zaitex + lo que hace el Facturador) ===== */
+#zxSplash{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,#232552 0%,#181935 62%);color:#fff;transition:opacity .45s ease,visibility .45s;-webkit-user-select:none;user-select:none;font-family:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+#zxSplash.bye{opacity:0;visibility:hidden;pointer-events:none}
+#zxSplash .zs-stage{position:relative;width:320px;height:320px;display:grid;place-items:center}
+#zxSplash .zs-halo{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:1.5px solid #DC9A00;opacity:0;animation:zsHalo 1.6s .55s ease-out both}
+#zxSplash .zs-logo{position:relative;z-index:2;width:112px;height:112px;animation:zsLogo .7s cubic-bezier(.34,1.56,.64,1) both}
+#zxSplash .zs-logo svg{width:100%;height:100%;display:block;overflow:visible}
+#zxSplash .zs-sq{fill:#1962EC;filter:drop-shadow(0 12px 30px rgba(25,98,236,.45))}
+#zxSplash .zs-z{fill:#fefefe;clip-path:polygon(0 0,0 0,0 100%,0 100%);animation:zsZ .55s .35s cubic-bezier(.65,0,.35,1) forwards}
+#zxSplash .zs-px{fill:#fefefe;opacity:0}
+#zxSplash .zs-px1{animation:zsPx1 .45s .8s steps(5,end) forwards}
+#zxSplash .zs-px2{animation:zsPx2 .45s .92s steps(5,end) forwards}
+#zxSplash .zs-ring{position:absolute;left:50%;top:50%;width:0;height:0;z-index:1}
+#zxSplash .zs-ic{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#fff;opacity:0;animation:zsOut .6s cubic-bezier(.34,1.45,.64,1) both,zsFloat 3s ease-in-out infinite;animation-delay:calc(1s + var(--i)*.07s),calc(1.7s + var(--i)*.25s)}
+#zxSplash .zs-ic.oro{color:#DC9A00;border-color:rgba(220,154,0,.45);background:rgba(220,154,0,.1)}
+#zxSplash .zs-ic svg{width:22px;height:22px}
+#zxSplash .zs-name{margin-top:4px;font-size:30px;font-weight:800;letter-spacing:.14em;opacity:0;animation:zsUp .55s 1.35s ease both}
+#zxSplash .zs-sub{font-size:15px;font-weight:600;letter-spacing:.32em;text-transform:uppercase;color:#DC9A00;margin-top:2px;opacity:0;animation:zsUp .55s 1.5s ease both}
+#zxSplash .zs-tag{margin-top:14px;font-size:13px;color:rgba(255,255,255,.6);opacity:0;animation:zsUp .55s 1.65s ease both}
+#zxSplash .zs-bar{margin-top:18px;width:120px;height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;opacity:0;animation:zsUp .4s 1.7s ease both}
+#zxSplash .zs-bar i{display:block;height:100%;width:40%;border-radius:3px;background:#DC9A00;animation:zsCarga 1.1s ease-in-out infinite}
+#zxSplash.out .zs-ic{animation:zsIn .4s cubic-bezier(.5,0,.75,0) both;animation-delay:calc(var(--i)*.03s)}
+#zxSplash.out .zs-logo{animation:zsBye .5s .15s ease both}
+@keyframes zsLogo{from{transform:scale(.4) rotate(-10deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes zsZ{to{clip-path:polygon(0 0,140% 0,100% 100%,0 100%)}}
+@keyframes zsPx1{0%{opacity:1;transform:translate(-90px,-70px)}100%{opacity:1;transform:none}}
+@keyframes zsPx2{0%{opacity:1;transform:translate(90px,70px)}100%{opacity:1;transform:none}}
+@keyframes zsHalo{0%{transform:scale(.7);opacity:.9}100%{transform:scale(2.1);opacity:0}}
+@keyframes zsOut{from{transform:translate(0,0) scale(.3);opacity:0}to{transform:translate(var(--x),var(--y)) scale(1);opacity:1}}
+@keyframes zsFloat{0%,100%{translate:0 0}50%{translate:0 -5px}}
+@keyframes zsIn{from{transform:translate(var(--x),var(--y)) scale(1);opacity:1}to{transform:translate(0,0) scale(.3);opacity:0}}
+@keyframes zsBye{to{transform:scale(1.12);opacity:0}}
+@keyframes zsUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes zsCarga{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+@media (prefers-reduced-motion:reduce){#zxSplash *{animation-duration:.01s!important;animation-delay:0s!important}}
+@media (max-height:560px){#zxSplash .zs-stage{transform:scale(.8);margin:-30px 0}}
 </style>
 </head>
 <body>
+<div id="zxSplash" aria-hidden="true">
+  <div class="zs-stage">
+    <div class="zs-halo"></div>
+    <div class="zs-ring" id="zsRing"></div>
+    <div class="zs-logo"><svg viewBox="0 0 358.25 358.25">
+      <path class="zs-sq" d="M44.61 358.25l269.03 0c24.53,0 44.61,-20.07 44.61,-44.61l0 -269.03c0,-24.53 -20.07,-44.61 -44.61,-44.61l-269.03 0c-24.53,0 -44.61,20.07 -44.61,44.61l0 269.03c0,24.53 20.07,44.61 44.61,44.61z"/>
+      <polygon class="zs-z" points="284.1,135.23 267.44,106.36 247.25,118.02 247.25,95.79 113.92,95.79 113.92,129.12 228.02,129.12 74.14,217.96 90.81,246.83 113.92,233.49 113.92,262.45 247.25,262.45 247.25,229.12 121.48,229.12"/>
+      <polygon class="zs-px zs-px1" points="80.59,162.46 113.92,162.46 113.92,129.13 80.59,129.13"/>
+      <polygon class="zs-px zs-px2" points="247.25,229.12 280.58,229.12 280.58,195.79 247.25,195.79"/>
+    </svg></div>
+  </div>
+  <div class="zs-name">ZAITEX</div>
+  <div class="zs-sub">Facturador</div>
+  <div class="zs-tag">Boletas y facturas electrónicas con tu marca</div>
+  <div class="zs-bar"><i></i></div>
+</div>
+<script>
+/* pantalla de inicio: se ve al abrir el Facturador y se va sola cuando el programa está listo */
+(function(){
+  var sp=document.getElementById('zxSplash');if(!sp)return;
+  try{if(sessionStorage.getItem('zx-splash')){sp.remove();return}sessionStorage.setItem('zx-splash','1')}catch(e){}
+  var I='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">';
+  var ICONS=[
+    [I+'<path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',0],            // boleta
+    [I+'<path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="M8.8 12.2l2.3 2.3 4.3-4.5"/></svg>',1], // aceptado por SUNAT
+    [I+'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',0],  // factura
+    [I+'<path d="M2.5 8.5 12 4l9.5 4.5L12 13z"/><path d="M6.5 10.5V15c0 1.5 2.5 3 5.5 3s5.5-1.5 5.5-3v-4.5"/></svg>',0],         // cursos
+    [I+'<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M16 14.2c2.4.1 4 1.7 4.5 4.3"/></svg>',0], // clientes
+    [I+'<path d="M4 20V11M10 20V6M16 20v-6M21 20H3"/></svg>',1]                                                                   // ventas
+  ];
+  var ring=document.getElementById('zsRing'),R=122;
+  ICONS.forEach(function(it,i){var a=(-90+i*60)*Math.PI/180;var d=document.createElement('div');d.className='zs-ic'+(it[1]?' oro':'');
+    d.style.setProperty('--i',i);d.style.setProperty('--x',Math.round(Math.cos(a)*R)+'px');d.style.setProperty('--y',Math.round(Math.sin(a)*R)+'px');d.innerHTML=it[0];ring.appendChild(d)});
+  var t0=Date.now(),MIN=2300,MAX=7000,listo=false,gone=false;
+  window.zxListo=function(){listo=true};
+  function salir(){if(gone)return;gone=true;sp.classList.add('out');setTimeout(function(){sp.classList.add('bye')},380);setTimeout(function(){sp.remove()},900)}
+  (function vigilar(){if(gone)return;var t=Date.now()-t0;if((t>=MIN&&listo)||t>=MAX)return salir();setTimeout(vigilar,120)})();
+  sp.addEventListener('click',function(){if(Date.now()-t0>800)salir()});
+})();
+</script>
 <aside>
   <div class="marca"><div class="chip" id="chip"><img src="/api/icono" alt="Zaitex"></div><div><b id="marcaNombre">ZAITEX</b><small>Facturador</small></div></div>
   <nav>
@@ -552,7 +628,7 @@ $("#btnBuscarAct").onclick=async()=>{if(buscandoManual)return;buscandoManual=tru
   catch(x){toast(x.message,1)}finally{b.classList.remove("girando");buscandoManual=false}};
 api("/api/actualizacion").then(a=>$("#verActual").textContent="Versión "+a.actual).catch(()=>{});
 
-cargarConfig().then(()=>{fila();ajustarCliente();ir("inicio");cargarProductos()});
+cargarConfig().then(()=>{fila();ajustarCliente();ir("inicio");cargarProductos()}).finally(()=>{window.zxListo&&zxListo()});
 </script>
 </body>
 </html>
